@@ -78,12 +78,18 @@ namespace dragonBones {
                 for (let k in this.textures) {
                     const textureData = this.textures[k] as PixiTextureData;
 
-                    textureData.renderTexture = new PIXI.Texture( {
+                    // Pixi v8 Texture.rotate is a groupD8 number (2 = rotated 90 degrees
+                    // in the atlas), not a boolean; passing true throws in updateUvs.
+                    // orig/trim are in unrotated space, so swap width/height when rotated.
+                    const rotated = textureData.rotated;
+                    const origWidth = rotated ? textureData.region.height : textureData.region.width;
+                    const origHeight = rotated ? textureData.region.width : textureData.region.height;
+                    textureData.renderTexture = new PIXI.Texture({
                         source: this._renderTexture,
                         frame: new PIXI.Rectangle(textureData.region.x, textureData.region.y, textureData.region.width, textureData.region.height),
-                        orig: new PIXI.Rectangle(textureData.region.x, textureData.region.y, textureData.region.width, textureData.region.height),
-                        trim: new PIXI.Rectangle(0, 0, textureData.region.width, textureData.region.height),
-                        rotate: textureData.rotated as any // .d.ts bug
+                        orig: new PIXI.Rectangle(textureData.region.x, textureData.region.y, origWidth, origHeight),
+                        trim: new PIXI.Rectangle(0, 0, origWidth, origHeight),
+                        rotate: rotated ? 2 : 0
                     });
                 }
             }
