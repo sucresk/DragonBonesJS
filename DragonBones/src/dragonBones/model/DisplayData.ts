@@ -270,4 +270,36 @@ namespace dragonBones {
             this.opacity = 1.0;
         }
     }
+    /**
+     * - A particle display referencing a shared ParticleData definition.
+     *   Only small instance overrides live here; the configuration itself
+     *   is stored once in the top-level particle library.
+     * @private
+     */
+    export class ParticleDisplayData extends DisplayData {
+        public static toString(): string {
+            return "[class dragonBones.ParticleDisplayData]";
+        }
+
+        public particle: ParticleData | null = null; // Initial value.
+        /** - Atlas texture for texture appearance, resolved by the factory. */
+        public texture: TextureData | null = null; // Initial value.
+        public emissionScale: number;
+        public sizeScale: number;
+        public seedOffset: number;
+        /** - Static emission intensity multiplier (timeline strength). */
+        public intensity: number;
+
+        protected _onClear(): void {
+            super._onClear();
+
+            this.type = DisplayType.Particle;
+            this.particle = null;
+            this.texture = null;
+            this.emissionScale = 1.0;
+            this.sizeScale = 1.0;
+            this.seedOffset = 0;
+            this.intensity = 1.0;
+        }
+    }
 }

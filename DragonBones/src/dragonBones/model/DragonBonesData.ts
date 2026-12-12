@@ -124,6 +124,23 @@ namespace dragonBones {
          */
         public readonly shapes: Map<ShapeData> = {};
         /**
+         * - All shared particle definition names.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 所有的共享粒子定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public readonly particleNames: Array<string> = [];
+        /**
+         * - Shared particle definitions declared at the top level of the
+         *   data file. Particle displays reference these by name.
+         * @private
+         */
+        public readonly particles: Map<ParticleData> = {};
+        /**
          * @internal
          */
         public binary: ArrayBuffer;
@@ -171,6 +188,11 @@ namespace dragonBones {
                 delete this.shapes[k];
             }
 
+            for (let k in this.particles) {
+                this.particles[k].returnToPool();
+                delete this.particles[k];
+            }
+
             if (this.userData !== null) {
                 this.userData.returnToPool();
             }
@@ -184,6 +206,7 @@ namespace dragonBones {
             this.cachedFrames.length = 0;
             this.armatureNames.length = 0;
             this.shapeNames.length = 0;
+            this.particleNames.length = 0;
             //this.armatures.clear();
             this.binary = null as any; //
             this.intArray = null as any; //
@@ -250,6 +273,34 @@ namespace dragonBones {
          */
         public getShape(shapeName: string): ShapeData | null {
             return shapeName in this.shapes ? this.shapes[shapeName] : null;
+        }
+        /**
+         * @internal
+         */
+        public addParticle(value: ParticleData): boolean {
+            if (value.name in this.particles) {
+                console.warn("Same particle: " + value.name);
+                return false;
+            }
+
+            this.particles[value.name] = value;
+            this.particleNames.push(value.name);
+            return true;
+        }
+        /**
+         * - Get a shared particle definition by name.
+         * @param particleName - The particle definition name.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 按名称获取共享粒子定义。
+         * @param particleName - 粒子定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public getParticle(particleName: string): ParticleData | null {
+            return particleName in this.particles ? this.particles[particleName] : null;
         }
     }
 }

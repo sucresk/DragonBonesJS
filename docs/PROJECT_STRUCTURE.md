@@ -629,3 +629,34 @@ dragonBones.PixiFactory.fixedMaxSteps = 5; // 单帧最多跑几步
    PixiArmatureDisplay 继承 `Container`（6.0.2 是 `Sprite`）；
    `useSharedTicker` / `newInstance` 等 master 已有而 6.0.2 没有
    的 API。旧引擎目录在 6.0.2 被删除，master 按冻结策略保留。
+
+### 粒子系统 v1（feat/particle-system）
+
+实时粒子系统，编辑器与 runtime 同数据同效果。形态与格式见
+`docs/PARTICLE_FORMAT.md`，要点：
+
+- 粒子是新插槽显示类型 `type: "particle"`，配置放文件顶层
+  `particle` 定义库（一份存一份），display 只引用加
+  emissionScale/sizeScale/seedOffset/intensity 实例覆盖，
+  与 Shape 定义库同构。外观三选一：图集纹理 / Shape 定义
+  （`bake` 开关：烘焙成纹理或逐个矢量绘制）/ 内置图形。
+- 世界空间模拟（发射点跟随骨骼、喷出后不被拖走），
+  `localSpace` 开关切本地空间。时间轴复用显示切换启停
+  （切走停喷、已喷出自然消亡），强度走插槽颜色 alpha +
+  display intensity + 运行时 `slot.particleIntensity`，
+  不新增时间轴类型。
+- 模拟核心 `DragonBones/src/dragonBones/particle/ParticleSimulation.ts`：
+  确定性（mulberry32 种子随机、无 Math.random/时钟）、
+  1/60 固定子步累加器与渲染帧率解耦、对象池、
+  maxParticles 硬护栏。设计参照已评估的 @particlr/runtime
+  0.11.0（模拟/渲染分离、确定性、固定步长），LoongBones
+  自有 JSON 为 canonical 格式。
+- 双产物打包：标准版 `dragonBones.js` 不带粒子模拟/渲染
+  （只留 DisplayType.Particle、数据模型、解析容错与
+  `Slot._updateParticle` 空钩子，解析粒子数据跳过不崩溃）；
+  完整版 `dragonBones.full.js` 带模拟与 Pixi 8.x 渲染
+  （`Pixi/8.x/tsconfig.full.json`，根脚本 `build:pixi8:full`）。
+  两版 API 一致。旧引擎冻结，遇到粒子数据不崩溃不显示。
+- 渲染：ParticleContainer + PIXI.Particle 对象池（纹理/内置/
+  烘焙 Shape），Graphics 池逐个绘制未烘焙 Shape（上限 200）。
+  注意 PIXI.Particle 数字 tint 按 BGR 存储，渲染层已交换红蓝。

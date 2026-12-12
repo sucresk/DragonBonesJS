@@ -417,6 +417,17 @@ namespace dragonBones {
                     break;
                 }
 
+                case DisplayType.Particle: {
+                    const particleDisplayData = displayData as ParticleDisplayData;
+                    if (particleDisplayData.texture === null && particleDisplayData.particle !== null &&
+                        particleDisplayData.particle.appearance.type === "texture") {
+                        particleDisplayData.texture = this._getTextureData(dataName, particleDisplayData.particle.appearance.name);
+                    }
+
+                    display = slot.particleDisplay;
+                    break;
+                }
+
                 default:
                     break;
             }
