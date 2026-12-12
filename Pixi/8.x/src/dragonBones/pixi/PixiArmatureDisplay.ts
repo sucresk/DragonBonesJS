@@ -30,6 +30,11 @@ namespace dragonBones {
          * @private
          */
         public debugDraw: boolean = false;
+        /**
+         * - The Pixi application, used to bake grayscale mask textures.
+         * Set it through PixiFactory.pixiApp before building armatures.
+         */
+        public pixiApp: PIXI.Application | null = null;
         private _debugDraw: boolean = false;
         // private _disposeProxy: boolean = false;
         private _armature: Armature = null as any;
@@ -50,6 +55,7 @@ namespace dragonBones {
 
             this._armature = null as any;
             this._debugDrawer = null;
+            this.pixiApp = null;
 
             super.destroy();
         }

@@ -178,7 +178,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    ✅ Path 约束与动画（`feat/path-constraint`）→
    ✅ Transform 约束（`feat/transform-constraint`）→
    ✅ Physics 约束（含风扰动、重力，`feat/physics-constraint`）→
-   Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
+   ✅ Mask 方向与更新顺序（`feat/mask`）→
+   固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
 
@@ -253,9 +254,8 @@ Shape 支持 skinned（显示上带 `weights`/`slotPose`/`bonePose`，权重按
 6.0.2 的抽象方法，`Slot.init` 的 `shapeDisplay` 参数可选——legacy
 runtime 不用改代码、照常编译，只是不绘制 Shape；只有 Pixi 8.x 的
 `PixiSlot` 覆盖 `_updateShape`，用 `PIXI.Graphics` 的
-`moveTo`/`bezierCurveTo`/`fill`/`stroke` 绘制。Mask 未随本次移植
-（6.0.2 的 `_updateMask` 与 `mask`/`maskUp`/`maskRange` 字段未引入，
-Shape 不依赖它）。与 6.0.2 原实现的差异：修复了非 skinned 时形状
+`moveTo`/`bezierCurveTo`/`fill`/`stroke` 绘制。Mask 后续已单独移植
+（见下文 Mask 一节），Shape 显示也可以作遮罩。与 6.0.2 原实现的差异：修复了非 skinned 时形状
 顶点被解析器和 Pixi 各缩放一次的双重缩放；pose 时间轴按几何
 offset 判断且 Shape 与 Deform 互斥（原实现用未赋值的
 `ShapeData.offset` 判断、还会同时建 Deform pose 时间轴）。
@@ -469,3 +469,43 @@ Pixi 8.x 无需渲染代码，Physics 是纯核心计算；legacy runtime
 或放大，移植版分别默认 60、力响应为 0、钳制阻尼；重力/风扰动
 的符号修复（`da992dc`、`9cf06b7`、`cf46072`）已包含。二进制
 `.dbbin` 暂不支持携带 Physics 约束，旧二进制照常播放。
+
+### Mask（已移植）
+
+6.0 数据的插槽显示可以作遮罩，遮住相邻的若干个插槽显示。
+遮罩配置写在显示上（图片、Shape 等任意显示类型都可解析，
+6.0.2 编辑器只在图片和 Shape 上导出）：
+
+```json
+"display": [{
+  "name": "maskImg", "mask": true, "maskUp": true, "maskRange": 2
+}]
+```
+
+语义：`mask: true` 表示该显示是遮罩；`maskRange` 是遮住的相邻
+插槽数量；`maskUp: true` 遮显示顺序上排在它后面的 `maskRange`
+个插槽，`maskUp: false`（默认）遮排在它前面的。范围按骨架
+显示列表（zOrder 排序后）的相邻位置计算，超出两端的部分忽略；
+多个遮罩重叠时，显示顺序靠后的遮罩生效。没有单独的遮罩动画
+时间轴，遮罩的开关和切换靠帧动画切 `displayIndex`（切到带
+`mask` 的显示即开启、切走或切到 -1 即解除），zOrder 动画改变
+显示顺序后遮罩范围会自动按新顺序重算。
+
+适配决策：核心 `Slot._updateMask` 是带默认空实现的可选钩子，
+不是 6.0.2 的抽象方法，legacy runtime 不改代码、照常编译，
+只是不遮罩；只有 Pixi 8.x 的 `PixiSlot` 覆盖它，把遮罩显示
+赋给相邻显示对象的 Pixi `mask` 属性。更新顺序按 6.0.2 的修复
+（`e89c5ba`）：骨架等所有插槽更新完、显示顺序确定后才统一
+应用遮罩。图片遮罩会先烘焙成白色剪影纹理（RGB 强制为白、
+只保留 alpha 形状，6.0.2 行为），烘焙需要渲染器，构建骨架前
+先给工厂注入应用：`factory.pixiApp = app`；没注入时遮罩照常
+生效，只是图片不烘焙、遮罩效果可能受原图颜色影响。Shape
+遮罩直接用 `PIXI.Graphics` 作遮罩，不需要烘焙。
+
+与 6.0.2 原实现的差异：原实现只对开启中的遮罩调用
+`_updateMask`，遮罩切走或关闭后之前被遮的显示不会解除，
+移植版在遮罩状态变化时统一重算、关闭时清除并恢复原纹理；
+原实现每次切帧都重新烘焙遮罩纹理且不释放，移植版按源纹理
+缓存复用；遮罩字段原只解析图片和 Shape 显示，移植版所有
+显示类型都解析。二进制 `.dbbin` 暂不支持携带遮罩字段
+（6.0.2 同样未做），旧二进制照常播放。

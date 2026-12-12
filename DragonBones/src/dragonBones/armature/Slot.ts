@@ -215,6 +215,10 @@ namespace dragonBones {
         /**
          * @internal
          */
+        public _maskDirty: boolean;
+        /**
+         * @internal
+         */
         public _colorDirty: boolean;
         /**
          * @internal
@@ -271,6 +275,21 @@ namespace dragonBones {
          * @internal
          */
         public _shapeData: ShapeData | null;
+        /**
+         * - Whether the current display acts as a mask for neighbouring slots.
+         * @internal
+         */
+        public _mask: boolean;
+        /**
+         * - Mask direction: true masks following slots, false preceding slots.
+         * @internal
+         */
+        public _maskUp: boolean;
+        /**
+         * - How many neighbouring slots the current display masks.
+         * @internal
+         */
+        public _maskRange: number;
         protected _boundingBoxData: BoundingBoxData | null;
         protected _textureData: TextureData | null;
         protected _rawDisplay: any = null; // Initial value.
@@ -334,6 +353,10 @@ namespace dragonBones {
             this._visibleDirty = false;
             this._blendModeDirty = false;
             this._zOrderDirty = false;
+            this._maskDirty = false;
+            this._mask = false;
+            this._maskUp = false;
+            this._maskRange = 0;
             this._colorDirty = false;
             this._verticesDirty = false;
             this._transformDirty = false;
@@ -387,6 +410,15 @@ namespace dragonBones {
          * @internal
          */
         protected _updateShape(): void {
+        }
+        /**
+         * - Optional mask hook. The default implementation does nothing, so
+         *   legacy runtimes that do not support masks keep compiling and simply
+         *   do not mask anything. Only Pixi 8.x overrides it. The armature
+         *   calls it after every slot has updated, so display order is final.
+         * @internal
+         */
+        public _updateMask(): void {
         }
         protected abstract _updateTransform(): void;
         protected abstract _identityTransform(): void;
@@ -447,6 +479,21 @@ namespace dragonBones {
                 this._boundingBoxData = this._displayFrame.getBoundingBox();
                 this._textureData = this._displayFrame.getTextureData();
                 this._shapeData = this._displayFrame.getShapeData();
+            }
+
+            // Mask config follows the raw display data (6.0.2 semantics), so
+            // replacing the display object does not drop the mask.
+            const maskDisplayData = rawDisplayData !== null ? rawDisplayData : displayData;
+            const mask = maskDisplayData !== null ? maskDisplayData.mask : false;
+            const maskUp = maskDisplayData !== null ? maskDisplayData.maskUp : false;
+            const maskRange = maskDisplayData !== null ? maskDisplayData.maskRange : 0;
+
+            if (this._mask !== mask || this._maskUp !== maskUp || this._maskRange !== maskRange) {
+                this._mask = mask;
+                this._maskUp = maskUp;
+                this._maskRange = maskRange;
+                this._maskDirty = true;
+                this._armature._maskDirty = true;
             }
 
             if (
@@ -581,6 +628,8 @@ namespace dragonBones {
                 // this._zOrderDirty = true;
                 this._colorDirty = true;
                 this._transformDirty = true;
+                this._maskDirty = true;
+                this._armature._maskDirty = true;
 
                 this._onUpdateDisplay();
                 this._replaceDisplay(prevDisplay);
@@ -869,6 +918,11 @@ namespace dragonBones {
             this._displayDirty = true;
             //
             this._transformDirty = true;
+            this._maskDirty = true;
+
+            if (this._armature !== null && this._armature !== undefined) {
+                this._armature._maskDirty = true;
+            }
         }
         /**
          * @private

@@ -78,6 +78,10 @@ namespace dragonBones {
         /**
          * @internal
          */
+        public _maskDirty: boolean;
+        /**
+         * @internal
+         */
         public _alphaDirty: boolean;
         private _flipX: boolean;
         private _flipY: boolean;
@@ -159,6 +163,7 @@ namespace dragonBones {
             this._slotsDirty = true;
             this._zOrderDirty = false;
             this._zIndexDirty = false;
+            this._maskDirty = false;
             this._alphaDirty = true;
             this._flipX = false;
             this._flipY = false;
@@ -314,6 +319,7 @@ namespace dragonBones {
             // Sort slots.
             if (this._slotsDirty || this._zIndexDirty) {
                 this._slots.sort(Armature._onSortSlots);
+                this._maskDirty = true;
 
                 if (this._zIndexDirty) {
                     for (let i = 0, l = this._slots.length; i < l; ++i) {
@@ -346,6 +352,19 @@ namespace dragonBones {
 
                 for (i = 0, l = this._slots.length; i < l; ++i) {
                     this._slots[i].update(this._cacheFrameIndex);
+                }
+            }
+            // Update masks only after every slot has updated, so the display
+            // order the mask range refers to is final (6.0.2 fix e89c5ba).
+            // Every slot gets the call: turning a mask off must clear the
+            // previously masked displays, and overlapping masks reapply in
+            // slot order. Runtimes without mask support use the empty hook.
+            if (this._maskDirty) {
+                this._maskDirty = false;
+
+                for (const slot of this._slots) {
+                    slot._updateMask();
+                    slot._maskDirty = false;
                 }
             }
             // Do actions.

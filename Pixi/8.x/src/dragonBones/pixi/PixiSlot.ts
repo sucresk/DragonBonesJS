@@ -39,12 +39,18 @@ namespace dragonBones {
 
         private _textureScale: number;
         private _renderDisplay: PIXI.Container | PIXI.Sprite | PIXI.MeshSimple | PIXI.Graphics;
+        private _appliedMaskDisplay: PIXI.Container | null = null;
+        private _maskTextureSource: PIXI.Texture | null = null;
+        private _maskTexture: PIXI.Texture | null = null;
 
         protected _onClear(): void {
             super._onClear();
 
             this._textureScale = 1.0;
             this._renderDisplay = null as any;
+            this._appliedMaskDisplay = null;
+            this._maskTextureSource = null;
+            this._maskTexture = null;
             this._updateTransform = PIXI.VERSION[0] === "3" ? this._updateTransformV3 : this._updateTransformV4;
         }
 
@@ -238,6 +244,10 @@ namespace dragonBones {
                         this._textureScale = currentTextureData.parent.scale * this._armature._armatureData.scale;
                         const normalDisplay = this._renderDisplay as PIXI.Sprite;
                         normalDisplay.texture = renderTexture;
+
+                        if (this._mask) {
+                            this._applyMaskTexture();
+                        }
                     }
 
                     this._visibleDirty = true;
@@ -454,6 +464,117 @@ namespace dragonBones {
                     });
                 }
             }
+        }
+
+        /**
+         * - Bake the mask sprite into a white-silhouette texture. Pixi sprite
+         *   masks otherwise depend on the source colours; forcing RGB to
+         *   white keeps only the alpha shape (6.0.2 behaviour). Needs the
+         *   Pixi application renderer, see PixiFactory.pixiApp.
+         */
+        private _applyMaskTexture(): void {
+            if (!(this._renderDisplay instanceof PIXI.Sprite)) {
+                return;
+            }
+
+            const container = this._armature.display as PixiArmatureDisplay;
+            const sprite = this._renderDisplay as PIXI.Sprite;
+
+            if (!container || !container.pixiApp || !container.pixiApp.renderer) {
+                return;
+            }
+
+            if (sprite.texture === this._maskTexture && this._maskTexture !== null) {
+                return;
+            }
+
+            const sourceTexture = sprite.texture;
+            if (this._maskTextureSource === sourceTexture && this._maskTexture !== null) {
+                sprite.texture = this._maskTexture;
+                return;
+            }
+
+            // https://ithelp.ithome.com.tw/articles/10191374
+            const colorMatrix = new PIXI.ColorMatrixFilter();
+            colorMatrix.matrix = [
+                1, 0, 0, 0, 1,
+                0, 1, 0, 0, 1,
+                0, 0, 1, 0, 1,
+                0, 0, 0, 1, 0
+            ];
+            sprite.filters = [colorMatrix];
+            const texture = container.pixiApp.renderer.generateTexture(sprite);
+            sprite.filters = [];
+            this._maskTextureSource = sourceTexture;
+            this._maskTexture = texture;
+            sprite.texture = texture;
+        }
+
+        /**
+         * @internal
+         */
+        public _updateMask(): void {
+            const container = this._armature.display as PixiArmatureDisplay;
+
+            if (!container || !container.children) {
+                return;
+            }
+
+            const active = this._mask && this._maskRange > 0 && this._displayIndex >= 0 && this._renderDisplay !== null;
+
+            if (!active && this._appliedMaskDisplay === null) {
+                return;
+            }
+
+            // Clear the previous application first, including when the mask
+            // was turned off or the display object was swapped. 6.0.2 only
+            // ran this for active masks, so turning a mask off never
+            // cleared the previously masked displays.
+            for (const eachChild of container.children) {
+                const child = eachChild as PIXI.Container;
+                if (child.mask === this._appliedMaskDisplay || child.mask === this._renderDisplay) {
+                    child.mask = null;
+                }
+            }
+
+            this._appliedMaskDisplay = null;
+
+            if (!active) {
+                // Restore the original texture if the grayscale mask texture
+                // is still on the sprite.
+                if (this._renderDisplay instanceof PIXI.Sprite && this._maskTexture !== null &&
+                    (this._renderDisplay as PIXI.Sprite).texture === this._maskTexture &&
+                    this._maskTextureSource !== null) {
+                    (this._renderDisplay as PIXI.Sprite).texture = this._maskTextureSource;
+                }
+
+                return;
+            }
+
+            this._applyMaskTexture();
+
+            const index = container.getChildIndex(this._renderDisplay);
+            if (index < 0) {
+                return;
+            }
+
+            const length = container.children.length;
+            const step = this._maskUp ? 1 : -1;
+
+            for (let i = 0; i < this._maskRange; ++i) {
+                const maskIndex = index + step * (i + 1);
+
+                if (maskIndex < 0 || maskIndex >= length) {
+                    break;
+                }
+
+                const child = container.getChildAt(maskIndex) as PIXI.Container;
+                if (child && child !== this._renderDisplay) {
+                    child.mask = this._renderDisplay;
+                }
+            }
+
+            this._appliedMaskDisplay = this._renderDisplay;
         }
 
         protected _updateTransform(): void {
