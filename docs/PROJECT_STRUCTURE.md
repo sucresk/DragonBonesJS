@@ -2,7 +2,22 @@
 
 本文记录 2026-12-12 在 `master`（5.7.0）上做的第一阶段整理：统一 TypeScript 版本和编译配置，
 为后续把 `6.0.2` 分支的新功能逐个移植到主分支铺路。本阶段**不合并 6.0.2、不删除任何引擎目录、
-不移动文件、不改 `out/` 编译产物**。
+不移动文件、不改 `out/` 编译产物**。同日第二阶段（`fix/runtime-builds`）修复了旧 runtime 的
+既有编译问题，见下方「阶段二」与验证表。
+
+## 维护策略（2026-12-12 决定）
+
+- **旧引擎 runtime 冻结维护（legacy）**：Pixi 4.x / 5.x、Cocos 1.x、Egret 4.x、
+  Phaser 2.x / 3.x、Hilo 1.x、ThreeJS 等都太老了。这次只做最小修复到**能编译通过、能用即可**，
+  不做深度重构、不补完整类型体系，后续不再更新这些老库。
+- **新功能只加在核心 + 最新库**：核心 `DragonBones/` 和最新 Pixi 8.x runtime 是唯一活跃线。
+  后续 6.0.2 功能移植也只面向核心 + Pixi 8.x，**不要求旧引擎逐个适配**
+  `_updateShape` / `_updateMask` 等新核心 API；如果核心演进导致某个 legacy runtime 编译不过，
+  处理方式是让它停留在最后一个可编译版本（或从 `build:all` 移除），而不是为它适配新功能，
+  更不能让 legacy 阻塞核心演进。
+- **日常开发只看 core + pixi8**：`build:all` / `typecheck` 包含全部能通过的 runtime，
+  用作改动核心共享文件时的回归检查；日常迭代只需跑 `build:core` 和 `build:pixi8`。
+- 各引擎 Demos 同属 legacy，不再投入修复（既有错误见下方验证表说明）。
 
 ## 当前结构的问题
 
@@ -23,7 +38,8 @@
 - **`libs/` vendored `.d.ts`**：Pixi/Phaser 等引擎类型定义整份拷进仓库
   （`Phaser/3.x/types/phaser.d.ts` 约 4 MB），且 Pixi 4.x、Egret 4.x、Phaser 2.x、Hilo 1.x 的
   `libs/` 里只有 `.gitkeep`，tsconfig 的 `files` 却引用了不存在的 `libs/*.d.ts`，
-  这几个 runtime 在干净检出下根本编译不了（见下方验证表），要靠 `builds/` 旧工具链先下载补齐。
+  这几个 runtime 在干净检出下根本编译不了，要靠 `builds/` 旧工具链先下载补齐
+  （阶段二已补最小声明文件修复，见下方）。
 - **Demos 资源与代码混杂**：Cocos Demos 的 assets 约 19 MB；各 Demos 靠 `copyfiles`
   把 runtime 的 `out/` 拷进 `libs/dragonBones/` 才能编译，顺序错了就满屏
   `Cannot find namespace 'dragonBones'`。Demos 应该依赖已构建的 runtime 包，而不是拷贝产物。
@@ -60,9 +76,9 @@
 5. **根 `package.json` 增加统一 scripts**（在根目录 `npm install` 后可用）：
    `build:core`、`build:pixi8`、`build:pixi5`、`build:pixi4`、`build:cocos`、`build:egret`、
    `build:phaser`（3.x）、`build:phaser2`、`build:hilo`、`build:three`，均为
-   `npm --prefix <dir> run build`；`typecheck` 用 `npx tsc -p <dir> --noEmit` 检查已验证通过的子集；
-   `build:all` 只包含 2026-12-12 实测能编译的子集：core、pixi8、pixi5、cocos、three。
-   pixi4/egret/phaser/hilo 因既有问题（见验证表）未纳入，修好后再加回。
+   `npm --prefix <dir> run build`；阶段二修复后 `typecheck` 与 `build:all` 包含全部
+   10 个 runtime（core、pixi8、pixi5、pixi4、cocos、egret、phaser、phaser2、hilo、three），
+   日常开发只看 core + pixi8，`build:all` 作回归检查用（见维护策略）。
 6. **未引入 npm workspaces**：当前各子项目有同名包（两个 `dragonbones-pixi`、
    两个 `dragonbones-phaser`、多个 demos 同名），且依赖各自 `node_modules` 里的
    `@types/three` 等，workspaces 的 hoisting 会改变解析结果、可能直接破坏现有安装。
@@ -70,20 +86,45 @@
 7. **`.gitignore` 只新增**：`.DS_Store`、`.idea/`、`.vscode/`、`*.tsbuildinfo`、`coverage/`、`.npm/`
    （`node_modules/` 原本已有）。
 
+## 阶段二已做的修复（fix/runtime-builds）
+
+按维护策略，旧 runtime 只做最小修复到能编译，不补完整类型体系：
+
+1. **补齐缺失的 `libs/*.d.ts`**：Pixi 4.x、Egret 4.x、Phaser 2.x、Hilo 1.x 的 `libs/`
+   原本只有 `.gitkeep`。仓库内没有现成的对应类型文件可复用（Pixi 5.x 的 legacy 声明与
+   4.x API 不完全一致），因此各手写一份**最小声明文件**，只覆盖该 runtime 源码实际用到的 API，
+   文件头注明了这一取舍。Phaser 2.x 的声明同时包含其内置的旧 `PIXI` 命名空间；
+   Egret 的声明包含批渲染依赖的 `egret.sys` 渲染节点内部 API。
+2. **Phaser 3.x 的 24 个类型错误**：
+   - `types/phaser-plugin.d.ts` 原本没被 tsconfig 引用，现已加入 `files`；并在其中补
+     全局别名 `type XHRSettingsObject = Phaser.Types.Loader.XHRSettingsObject`
+     （源码用的是裸名，新版 Phaser 类型只暴露全名）和 `Phaser.Scene` 接口扩展
+     `dragonbone: DragonBonesScenePlugin`（插件安装在每个 scene 上）。
+   - 两处类型层面的源码最小修正（运行时逻辑不变）：`util/TransformMatrix.ts` 给
+     vendored phaser.d.ts 里只标为 `object` 的 `decomposedMatrix` 定义了
+     `DecomposedMatrix` 接口并局部引用；`display/Slot.ts` 普通贴图分支把
+     `_renderDisplay` 收窄为 `SlotImage | SlotSprite`（`SlotMesh` 在 Phaser 类型里
+     没有 `setDisplayOrigin`）。
+3. **根 `package.json`**：`build:all` 与 `typecheck` 扩到全部 10 个 runtime。
+4. 未改任何 runtime 运行时逻辑，未改 `out/` 产物，未引入新依赖
+   （ThreeJS 验证时临时装的 `@types/three` 未提交）。
+
 ## 验证结果（TypeScript 5.8.3，产物写 /tmp，未改 out/）
+
+阶段二修复后，10 个 runtime 全部编译通过（`tsc -p <dir> --outFile /tmp/...`，exit 0）：
 
 | Runtime | 结果 | 说明 |
 |---|---|---|
-| DragonBones（核心） | ✅ 0 错误 | |
-| Pixi/8.x | ✅ 0 错误 | |
-| Pixi/5.x | ✅ 0 错误 | |
-| Cocos/1.x | ✅ 0 错误 | |
-| ThreeJS/Current | ✅ 0 错误 | 需先在该目录 `npm install` 装 `@types/three`（tsconfig 的 files 引用它） |
-| Pixi/4.x | ❌ 1 错误 | `libs/pixi.js.d.ts` 不存在（libs 只有 .gitkeep），master 既有问题，非本次引入 |
-| Egret/4.x | ❌ 1 错误 | `libs/egret.d.ts` 不存在，同上 |
-| Phaser/2.x | ❌ 1 错误 | `libs/phaser.d.ts` 不存在，同上 |
-| Hilo/1.x | ❌ 1 错误 | `libs/hilo.d.ts` 不存在，同上 |
-| Phaser/3.x | ❌ 24 错误 | 17 个 TS2339（`Scene.dragonbone`、`setDisplayOrigin` 等）+ 7 个 TS2304（`XHRSettingsObject`）；master 原配置 + TS5 是 26 个，本次 lib 补齐还修掉了 2 个，其余是 vendored phaser.d.ts 与源码不一致的既有问题 |
+| DragonBones（核心） | ✅ 0 错误 | 活跃线 |
+| Pixi/8.x | ✅ 0 错误 | 活跃线（最新库） |
+| Pixi/5.x | ✅ 0 错误 | legacy 冻结 |
+| Pixi/4.x | ✅ 0 错误 | legacy 冻结；阶段二补最小 `libs/pixi.js.d.ts` |
+| Cocos/1.x | ✅ 0 错误 | legacy 冻结 |
+| Egret/4.x | ✅ 0 错误 | legacy 冻结；阶段二补最小 `libs/egret.d.ts` |
+| Phaser/3.x | ✅ 0 错误 | legacy 冻结；阶段二修 24 个类型错误（见上） |
+| Phaser/2.x | ✅ 0 错误 | legacy 冻结；阶段二补最小 `libs/phaser.d.ts` |
+| Hilo/1.x | ✅ 0 错误 | legacy 冻结；阶段二补最小 `libs/hilo.d.ts` |
+| ThreeJS/Current | ✅ 0 错误 | legacy 冻结；需先在该目录 `npm install` 装 `@types/three`（tsconfig 的 files 引用它） |
 
 Demos（`tsc --noEmit`）：Cocos/Demos ✅；其余 Demos 均有既有错误，
 主要是 `libs/dragonBones/` 里没有拷贝进来的 `.d.ts`（Pixi Demos 4.x 245 个、Hilo Demos 69 个、
@@ -91,32 +132,30 @@ Egret Demos 324 个 `Cannot find name 'egret'` 等）、Pixi Demos 8.x 的
 `PixiArmatureDisplay` 类型缺 `x/y/on`（170 个）、ThreeJS Demos 缺 `THREE` 全局类型（23 个）、
 Phaser Demos 的 `Scene.dragonbone`（9 个）。这些都不是 TS 升级引入的，
 而是 Demos 依赖拷贝产物和全局类型、且长期没人跑通的现状；本次只保证 Demos 的 TS 版本和配置跟上，
-不再被 `@types/node` 污染挡住。
+不再被 `@types/node` 污染挡住。按维护策略 Demos 同属 legacy，阶段二未投入修复，
+遗留错误如上，不影响 runtime 本体编译。
 
 ## 建议的目标结构（后续阶段，不在本次做）
 
 ```text
 packages/
   core/            # 原 DragonBones/，唯一核心，包名 dragonbones-core
-  pixi/            # 按 Pixi 大版本分入口或子包 pixi7 / pixi8
-  cocos/
-  egret/
-  phaser/
-  hilo/
-  three/
-examples/          # 原各 Demos，依赖 packages 的构建产物，不再 copyfiles
+  pixi/            # 最新 Pixi 8.x runtime，唯一活跃的引擎适配
+examples/          # Pixi 8.x 示例，依赖 packages 的构建产物，不再 copyfiles
 tools/             # 原 builds/，或直接删除、由根 scripts + CI 取代
 docs/
 tsconfig.base.json
 package.json       # workspaces: ["packages/*", "examples/*"]
+# legacy 目录（Pixi 4.x/5.x、Cocos、Egret、Phaser、Hilo、ThreeJS 及各 Demos）
+# 原地冻结，不迁移、不更新；确认无人使用后再整体删除。
 ```
 
 配套原则：
 
 - 每个包唯一包名，引入 npm workspaces，根目录一份 lockfile、一份 TypeScript。
 - `out/` 改为 `dist/` 且不入库，发布时由 CI 构建；`.d.ts` 由 tsc 生成，不再手工拷贝。
-- 引擎类型改用 npm 包（`pixi.js`、`phaser`、`@types/three` 等），删掉 vendored `libs/*.d.ts`；
-  没有 npm 类型的引擎（Egret、Hilo、Cocos 1.x）在包内保留一份并注明来源版本。
+- 活跃线（core + Pixi 8.x）的引擎类型改用 npm 包（`pixi.js` 等），删掉 vendored `libs/*.d.ts`；
+  legacy 目录的类型声明原样冻结，不再维护。
 - 核心源文件清单改用 `include: ["src"]` + 入口 `index.ts` 的模块化导出，
   逐步告别全局命名空间 + `outFile` + 手工 `files` 列表；这一步要和 6.0.2 功能移植配合，
   避免两次大改同一批文件。
@@ -124,17 +163,21 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 
 ## 分阶段迁移路线
 
-1. **阶段一（本次）**：配置统一——TS 版本、tsconfig.base、根 scripts、本文档。不动目录、不动源码。
-2. **阶段二**：修既有编译问题——补齐或正式放弃 Pixi 4.x / Egret / Phaser 2.x / Hilo 的
-   `libs/*.d.ts`，修 Phaser 3.x 的 24 个类型错误，让 `build:all` 能覆盖全部保留的 runtime；
-   同时决定每个引擎的去留（6.0.2 已只保留 Pixi，master 的多引擎是否继续维护需要产品决策）。
-3. **阶段三**：物理迁移到 `packages/` + workspaces + `dist/` 不入库。这一步涉及大量文件移动和删除，
+1. **阶段一（已完成）**：配置统一——TS 版本、tsconfig.base、根 scripts、本文档。不动目录、不动源码。
+2. **阶段二（已完成，`fix/runtime-builds`）**：修既有编译问题——补齐 Pixi 4.x / Egret /
+   Phaser 2.x / Hilo 的最小 `libs/*.d.ts`，修 Phaser 3.x 的 24 个类型错误，
+   10 个 runtime 全部可编译，`build:all` 覆盖全部。引擎去留已决策：旧引擎 legacy 冻结，
+   新功能只加核心 + Pixi 8.x（见维护策略）。
+3. **阶段三**：活跃线物理迁移到 `packages/` + workspaces + `dist/` 不入库；
+   legacy 目录原地冻结、不迁移。这一步涉及大量文件移动和删除，
    需要能完整 push 的通道（本地 git push），不要用只支持新增/修改的 snapshot 推送硬做。
-4. **阶段四**：把 6.0.2 新功能逐个移植到主分支，每个功能一个 PR、带验证：
+4. **阶段四**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
+   每个功能一个 PR、带验证：
    独立时间轴循环/缩放/偏移 → Shape 显示与动画 → Path 约束与动画 →
    Transform 约束 → Physics 约束（含风扰动、重力）→ Mask 方向与更新顺序 →
    固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
    注意：6.0 核心在 `Slot` 上新增了抽象方法 `_updateShape`、`_updateMask`，
-   `Slot.init` 也多了 `shapeDisplay` 参数；只有 6.0.2 的 Pixi 7.x/8.x 实现了这些。
-   每移植一个涉及 Shape/Mask 的功能，每个保留的引擎 runtime 都要同步适配这两个方法，
-   否则该引擎编译不过——这也是 6.0.2 删掉其他引擎的根本原因，移植前先确认各引擎是否还要。
+   `Slot.init` 也多了 `shapeDisplay` 参数；只有 Pixi 8.x runtime 需要适配这些，
+   legacy 引擎不逐个适配——这正是 6.0.2 删掉其他引擎的原因，也是冻结策略的依据。
+   移植涉及核心 API 变更时，legacy runtime 若编译不过，按维护策略停留在最后可编译版本，
+   不阻塞移植。

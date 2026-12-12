@@ -195,11 +195,15 @@ namespace dragonBones.phaser.display {
                             this._identityTransform();
                         }
                     } else { // normal texture.
-                        this._renderDisplay.texture = frame.texture;
-                        this._renderDisplay.frame = frame;
-                        this._renderDisplay.setDisplayOrigin(this._pivotX, this._pivotY);
+                        // SlotMesh has no setDisplayOrigin in the Phaser
+                        // typings; the normal-texture path is the image /
+                        // sprite placeholder.
+                        const normalDisplay = this._renderDisplay as SlotImage | SlotSprite;
+                        normalDisplay.texture = frame.texture;
+                        normalDisplay.frame = frame;
+                        normalDisplay.setDisplayOrigin(this._pivotX, this._pivotY);
                         this._textureScale = currentTextureData.parent.scale * this.armature.armatureData.scale;
-                        this._renderDisplay.setScale(this._textureScale);
+                        normalDisplay.setScale(this._textureScale);
                     }
 
                     this._visibleDirty = true;

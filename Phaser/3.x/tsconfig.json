@@ -14,6 +14,7 @@
 	],
 	"files": [
 		"./types/phaser.d.ts",
+		"./types/phaser-plugin.d.ts",
 
 		"../../DragonBones/src/dragonBones/core/DragonBones.ts",
 		"../../DragonBones/src/dragonBones/core/BaseObject.ts",
