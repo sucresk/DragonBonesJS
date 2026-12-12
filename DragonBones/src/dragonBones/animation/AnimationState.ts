@@ -496,6 +496,7 @@ namespace dragonBones {
             { // Update slot timelines.
                 const slotTimelines: Map<Array<TimelineState>> = {};
                 const ffdFlags: Array<number> = [];
+                const shapeFlags: Array<number> = [];
                 // Create slot timelines map.
                 for (const timeline of this._slotTimelines) {
                     const timelineName = (timeline.target as Slot).name;
@@ -529,6 +530,7 @@ namespace dragonBones {
                         let displayIndexFlag = false;
                         let colorFlag = false;
                         ffdFlags.length = 0;
+                        shapeFlags.length = 0;
 
                         const timelineDatas = this._animationData.getSlotTimelines(timelineName);
                         if (timelineDatas !== null) {
@@ -595,6 +597,41 @@ namespace dragonBones {
                                         break;
                                     }
 
+                                    case TimelineType.SlotShape: {
+                                        const dragonBonesData = this._animationData.parent.parent;
+                                        const timelineArray = dragonBonesData.timelineArray;
+
+                                        const frameIntOffset = this._animationData.frameIntOffset + timelineArray[timelineData.offset + BinaryOffset.TimelineFrameValueCount];
+                                        const frameIntArray = dragonBonesData.frameIntArray;
+                                        let geometryOffset = frameIntArray[frameIntOffset + BinaryOffset.DeformVertexOffset];
+
+                                        if (geometryOffset < 0) {
+                                            geometryOffset += 65536; // Fixed out of bounds bug.
+                                        }
+
+                                        for (let i = 0, l = slot.displayFrameCount; i < l; ++i) {
+                                            const displayFrame = slot.getDisplayFrameAt(i);
+                                            const geometryData = displayFrame.getGeometryData();
+
+                                            if (geometryData === null || displayFrame.getShapeData() === null) {
+                                                continue;
+                                            }
+
+                                            if (geometryData.offset === geometryOffset) {
+                                                const timeline = BaseObject.borrowObject(ShapeTimelineState);
+                                                timeline.target = this._armature.animation.getBlendState(BlendState.SLOT_SHAPE, displayFrame.rawDisplayData!.name, slot);
+                                                timeline.displayFrame = displayFrame;
+                                                timeline.init(this._armature, this, timelineData);
+                                                this._slotBlendTimelines.push(timeline);
+
+                                                displayFrame.updateDeformVertices();
+                                                shapeFlags.push(geometryOffset);
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+
                                     case TimelineType.SlotAlpha: {
                                         const timeline = BaseObject.borrowObject(AlphaTimelineState);
                                         timeline.target = this._armature.animation.getBlendState(BlendState.SLOT_ALPHA, slot.name, slot);
@@ -633,10 +670,19 @@ namespace dragonBones {
                                 }
 
                                 const geometryData = displayFrame.getGeometryData();
-                                if (geometryData !== null && ffdFlags.indexOf(geometryData.offset) < 0) {
+                                if (geometryData !== null && displayFrame.getShapeData() === null && ffdFlags.indexOf(geometryData.offset) < 0) {
                                     const timeline = BaseObject.borrowObject(DeformTimelineState);
                                     timeline.displayFrame = displayFrame; //
                                     timeline.target = this._armature.animation.getBlendState(BlendState.SLOT_DEFORM, slot.name, slot);
+                                    timeline.init(this._armature, this, null);
+                                    this._slotBlendTimelines.push(timeline);
+                                    this._poseTimelines.push(timeline);
+                                }
+
+                                if (geometryData !== null && displayFrame.getShapeData() !== null && shapeFlags.indexOf(geometryData.offset) < 0) {
+                                    const timeline = BaseObject.borrowObject(ShapeTimelineState);
+                                    timeline.displayFrame = displayFrame; //
+                                    timeline.target = this._armature.animation.getBlendState(BlendState.SLOT_SHAPE, slot.name, slot);
                                     timeline.init(this._armature, this, null);
                                     this._slotBlendTimelines.push(timeline);
                                     this._poseTimelines.push(timeline);
@@ -1530,6 +1576,7 @@ namespace dragonBones {
         public static readonly BONE_ALPHA: string = "boneAlpha";
         public static readonly SURFACE: string = "surface";
         public static readonly SLOT_DEFORM: string = "slotDeform";
+        public static readonly SLOT_SHAPE: string = "slotShape";
         public static readonly SLOT_ALPHA: string = "slotAlpha";
         public static readonly SLOT_Z_INDEX: string = "slotZIndex";
 

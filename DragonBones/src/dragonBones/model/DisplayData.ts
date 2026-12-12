@@ -79,6 +79,12 @@ namespace dragonBones {
     /**
      * @private
      */
+    export abstract class SkinnedDisplayData extends DisplayData {
+        public readonly geometry: GeometryData = new GeometryData();
+    }
+    /**
+     * @private
+     */
     export class ImageDisplayData extends DisplayData {
         public static toString(): string {
             return "[class dragonBones.ImageDisplayData]";
@@ -129,12 +135,11 @@ namespace dragonBones {
     /**
      * @private
      */
-    export class MeshDisplayData extends DisplayData {
+    export class MeshDisplayData extends SkinnedDisplayData {
         public static toString(): string {
             return "[class dragonBones.MeshDisplayData]";
         }
 
-        public readonly geometry: GeometryData = new GeometryData();
         public texture: TextureData | null;
 
         protected _onClear(): void {
@@ -169,13 +174,12 @@ namespace dragonBones {
     /**
      * @private
      */
-    export class PathDisplayData extends DisplayData {
+    export class PathDisplayData extends SkinnedDisplayData {
         public static toString(): string {
             return "[class dragonBones.PathDisplayData]";
         }
         public closed: boolean;
         public constantSpeed: boolean;
-        public readonly geometry: GeometryData = new GeometryData();
         public readonly curveLengths: Array<number> = [];
 
         protected _onClear(): void {
@@ -208,6 +212,28 @@ namespace dragonBones {
 
         public addBone(value: BoneData): void {
             this.bones.push(value);
+        }
+    }
+    /**
+     * @private
+     */
+    export class ShapeDisplayData extends SkinnedDisplayData {
+        public static toString(): string {
+            return "[class dragonBones.ShapeDisplayData]";
+        }
+
+        public shape: ShapeData | null = null; // Initial value.
+
+        protected _onClear(): void {
+            super._onClear();
+
+            if (this.shape !== null) {
+                this.shape.returnToPool();
+            }
+
+            this.type = DisplayType.Shape;
+            this.geometry.clear();
+            this.shape = null;
         }
     }
 }

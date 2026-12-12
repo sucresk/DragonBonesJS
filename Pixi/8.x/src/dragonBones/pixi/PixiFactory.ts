@@ -127,7 +127,7 @@ namespace dragonBones {
             const slot = BaseObject.borrowObject(PixiSlot);
             slot.init(
                 slotData, armature,
-                new PIXI.Sprite(PIXI.Texture.EMPTY), new PIXI.MeshSimple({texture: PIXI.Texture.EMPTY})
+                new PIXI.Sprite(PIXI.Texture.EMPTY), new PIXI.MeshSimple({texture: PIXI.Texture.EMPTY}), new PIXI.Graphics()
             );
 
             return slot;

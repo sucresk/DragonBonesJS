@@ -38,7 +38,7 @@ namespace dragonBones {
         }
 
         private _textureScale: number;
-        private _renderDisplay: PIXI.Container | PIXI.Sprite | PIXI.MeshSimple;
+        private _renderDisplay: PIXI.Container | PIXI.Sprite | PIXI.MeshSimple | PIXI.Graphics;
 
         protected _onClear(): void {
             super._onClear();
@@ -345,6 +345,113 @@ namespace dragonBones {
                         meshDisplay.vertices[i] = x;
                         meshDisplay.vertices[i + 1] = y;
                     }
+                }
+            }
+        }
+
+        protected _updateShape(): void {
+            const shapeData = this._shapeData;
+            const shapeDisplay = this._renderDisplay as PIXI.Graphics;
+
+            shapeDisplay.clear();
+
+            if (shapeData === null) {
+                return;
+            }
+
+            const scale = this._armature._armatureData.scale;
+            const deformVertices = (this._displayFrame as DisplayFrame).deformVertices;
+            const geometryData = this._geometryData;
+            const weightData = geometryData !== null ? geometryData.weight : null;
+            const hasDeform = deformVertices.length > 0 && (geometryData === null || geometryData.inheritDeform);
+            // Resolved bezier vertices: [c0.x, c0.y, p.x, p.y, c1.x, c1.y] per point.
+            const vertices: Array<number> = [];
+
+            if (weightData !== null && geometryData !== null) { // Skinned: resolve in armature space.
+                const bones = this._geometryBones;
+                const data = geometryData.data;
+                const intArray = data.intArray;
+                const floatArray = data.floatArray;
+                const vertexCount = intArray[geometryData.offset + BinaryOffset.GeometryVertexCount];
+                let weightFloatOffset = intArray[weightData.offset + BinaryOffset.WeigthFloatOffset];
+
+                if (weightFloatOffset < 0) {
+                    weightFloatOffset += 65536; // Fixed out of bounds bug.
+                }
+
+                for (
+                    let i = 0, iD = 0, iB = weightData.offset + BinaryOffset.WeigthBoneIndices + bones.length, iV = weightFloatOffset, iF = 0;
+                    i < vertexCount;
+                    ++i
+                ) {
+                    const boneCount = intArray[iB++];
+                    let xG = 0.0, yG = 0.0;
+
+                    for (let j = 0; j < boneCount; ++j) {
+                        const boneIndex = intArray[iB++];
+                        const bone = bones[boneIndex];
+                        const weight = floatArray[iV++];
+                        let xL = floatArray[iV++] * scale;
+                        let yL = floatArray[iV++] * scale;
+
+                        if (hasDeform) {
+                            xL += deformVertices[iF++];
+                            yL += deformVertices[iF++];
+                        }
+
+                        if (bone !== null && bone !== undefined) {
+                            const matrix = bone.globalTransformMatrix;
+                            xG += (matrix.a * xL + matrix.c * yL + matrix.tx) * weight;
+                            yG += (matrix.b * xL + matrix.d * yL + matrix.ty) * weight;
+                        }
+                    }
+
+                    vertices[iD++] = xG;
+                    vertices[iD++] = yG;
+                }
+            }
+            else { // Shape vertices are already scaled by the parser.
+                for (let i = 0, l = shapeData.vertices.length; i < l; ++i) {
+                    vertices[i] = shapeData.vertices[i] + (hasDeform && i < deformVertices.length ? deformVertices[i] : 0.0);
+                }
+            }
+
+            const pointValueCount = 6;
+            for (const path of shapeData.paths) {
+                const indexes = path.indexes;
+                if (indexes.length === 0) {
+                    continue;
+                }
+
+                for (let j = 0, l = indexes.length; j < l; ++j) {
+                    const pointIndex = indexes[j] * pointValueCount;
+                    const x = vertices[pointIndex + 2];
+                    const y = vertices[pointIndex + 3];
+
+                    if (j === 0) {
+                        shapeDisplay.moveTo(x, y);
+                    }
+                    else {
+                        const prevPointIndex = indexes[j - 1] * pointValueCount;
+                        shapeDisplay.bezierCurveTo(
+                            vertices[prevPointIndex + 4], vertices[prevPointIndex + 5],
+                            vertices[pointIndex], vertices[pointIndex + 1],
+                            x, y
+                        );
+                    }
+                }
+
+                const style = path.style;
+                if (style.fill) {
+                    shapeDisplay.fill({ color: style.fill.color, alpha: style.fill.opacity });
+                }
+
+                if (style.stroke) {
+                    shapeDisplay.stroke({
+                        width: style.stroke.width || 1,
+                        color: style.stroke.color || 0,
+                        alpha: style.stroke.opacity !== undefined ? style.stroke.opacity : 1.0
+                    });
                 }
             }
         }

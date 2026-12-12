@@ -55,6 +55,9 @@ namespace dragonBones {
             else if (this.rawDisplayData.type === DisplayType.Path) {
                 rawGeometryData = (this.rawDisplayData as PathDisplayData).geometry;
             }
+            else if (this.rawDisplayData.type === DisplayType.Shape) {
+                rawGeometryData = (this.rawDisplayData as ShapeDisplayData).geometry;
+            }
             else {
                 return;
             }
@@ -82,6 +85,10 @@ namespace dragonBones {
                 if (this.displayData.type === DisplayType.Path) {
                     return (this.displayData as PathDisplayData).geometry;
                 }
+
+                if (this.displayData.type === DisplayType.Shape) {
+                    return (this.displayData as ShapeDisplayData).geometry;
+                }
             }
 
             if (this.rawDisplayData !== null) {
@@ -92,6 +99,22 @@ namespace dragonBones {
                 if (this.rawDisplayData.type === DisplayType.Path) {
                     return (this.rawDisplayData as PathDisplayData).geometry;
                 }
+
+                if (this.rawDisplayData.type === DisplayType.Shape) {
+                    return (this.rawDisplayData as ShapeDisplayData).geometry;
+                }
+            }
+
+            return null;
+        }
+
+        public getShapeData(): ShapeData | null {
+            if (this.displayData !== null && this.displayData.type === DisplayType.Shape) {
+                return (this.displayData as ShapeDisplayData).shape;
+            }
+
+            if (this.rawDisplayData !== null && this.rawDisplayData.type === DisplayType.Shape) {
+                return (this.rawDisplayData as ShapeDisplayData).shape;
             }
 
             return null;
@@ -184,6 +207,7 @@ namespace dragonBones {
         protected _displayDataDirty: boolean;
         protected _displayDirty: boolean;
         protected _geometryDirty: boolean;
+        protected _shapeDirty: boolean;
         protected _textureDirty: boolean;
         protected _visibleDirty: boolean;
         protected _blendModeDirty: boolean;
@@ -243,10 +267,15 @@ namespace dragonBones {
          * @internal
          */
         public _geometryData: GeometryData | null;
+        /**
+         * @internal
+         */
+        public _shapeData: ShapeData | null;
         protected _boundingBoxData: BoundingBoxData | null;
         protected _textureData: TextureData | null;
         protected _rawDisplay: any = null; // Initial value.
         protected _meshDisplay: any = null; // Initial value.
+        protected _shapeDisplay: any = null; // Initial value.
         protected _display: any | null = null;
         protected _childArmature: Armature | null;
         /**
@@ -265,7 +294,7 @@ namespace dragonBones {
             for (const dispayFrame of this._displayFrames) {
                 const display = dispayFrame.display;
                 if (
-                    display !== this._rawDisplay && display !== this._meshDisplay &&
+                    display !== this._rawDisplay && display !== this._meshDisplay && display !== this._shapeDisplay &&
                     disposeDisplayList.indexOf(display) < 0
                 ) {
                     disposeDisplayList.push(display);
@@ -287,6 +316,10 @@ namespace dragonBones {
                 this._disposeDisplay(this._meshDisplay, false);
             }
 
+            if (this._shapeDisplay !== null && this._shapeDisplay !== this._rawDisplay && this._shapeDisplay !== this._meshDisplay) {
+                this._disposeDisplay(this._shapeDisplay, false);
+            }
+
             if (this._rawDisplay !== null) {
                 this._disposeDisplay(this._rawDisplay, false);
             }
@@ -296,6 +329,7 @@ namespace dragonBones {
             this._displayDataDirty = false;
             this._displayDirty = false;
             this._geometryDirty = false;
+            this._shapeDirty = false;
             this._textureDirty = false;
             this._visibleDirty = false;
             this._blendModeDirty = false;
@@ -319,10 +353,12 @@ namespace dragonBones {
             this._slotData = null as any; //
             this._displayFrame = null;
             this._geometryData = null;
+            this._shapeData = null;
             this._boundingBoxData = null;
             this._textureData = null;
             this._rawDisplay = null;
             this._meshDisplay = null;
+            this._shapeDisplay = null;
             this._display = null;
             this._childArmature = null;
             this._parent = null as any; //
@@ -344,6 +380,14 @@ namespace dragonBones {
         protected abstract _updateColor(): void;
         protected abstract _updateFrame(): void;
         protected abstract _updateMesh(): void;
+        /**
+         * - Optional shape rendering hook. The default implementation does nothing,
+         *   so legacy runtimes that do not support shape displays keep compiling
+         *   and simply do not draw shapes. Only Pixi 8.x overrides it.
+         * @internal
+         */
+        protected _updateShape(): void {
+        }
         protected abstract _updateTransform(): void;
         protected abstract _identityTransform(): void;
 
@@ -384,11 +428,13 @@ namespace dragonBones {
             const prevDisplayFrame = this._displayFrame;
             const prevGeometryData = this._geometryData;
             const prevTextureData = this._textureData;
+            const prevShapeData = this._shapeData;
             let rawDisplayData: DisplayData | null = null;
             let displayData: DisplayData | null = null;
 
             this._displayFrame = null;
             this._geometryData = null;
+            this._shapeData = null;
             this._boundingBoxData = null;
             this._textureData = null;
 
@@ -400,11 +446,13 @@ namespace dragonBones {
                 this._geometryData = this._displayFrame.getGeometryData();
                 this._boundingBoxData = this._displayFrame.getBoundingBox();
                 this._textureData = this._displayFrame.getTextureData();
+                this._shapeData = this._displayFrame.getShapeData();
             }
 
             if (
                 this._displayFrame !== prevDisplayFrame ||
-                this._geometryData !== prevGeometryData || this._textureData !== prevTextureData
+                this._geometryData !== prevGeometryData || this._textureData !== prevTextureData ||
+                this._shapeData !== prevShapeData
             ) {
                 // Update pivot offset.
                 if (this._geometryData === null && this._textureData !== null) {
@@ -493,6 +541,10 @@ namespace dragonBones {
                         this._geometryBones.length = 0;
                         this._geometryData = null;
                     }
+                }
+
+                if (this._shapeData !== prevShapeData) {
+                    this._shapeDirty = true;
                 }
 
                 this._textureDirty = this._textureData !== prevTextureData;
@@ -636,7 +688,7 @@ namespace dragonBones {
         /**
          * @internal
          */
-        public init(slotData: SlotData, armatureValue: Armature, rawDisplay: any, meshDisplay: any): void {
+        public init(slotData: SlotData, armatureValue: Armature, rawDisplay: any, meshDisplay: any, shapeDisplay: any = null): void {
             if (this._slotData !== null) {
                 return;
             }
@@ -651,6 +703,7 @@ namespace dragonBones {
             this._colorTransform.copyFrom(this._slotData.color);
             this._rawDisplay = rawDisplay;
             this._meshDisplay = meshDisplay;
+            this._shapeDisplay = shapeDisplay;
             //
             this._armature = armatureValue;
             const slotParent = this._armature.getBone(this._slotData.parent.name);
@@ -667,6 +720,10 @@ namespace dragonBones {
             this._initDisplay(this._rawDisplay, false);
             if (this._rawDisplay !== this._meshDisplay) {
                 this._initDisplay(this._meshDisplay, false);
+            }
+
+            if (this._shapeDisplay !== null && this._rawDisplay !== this._shapeDisplay && this._meshDisplay !== this._shapeDisplay) {
+                this._initDisplay(this._shapeDisplay, false);
             }
 
             this._onUpdateDisplay();
@@ -733,6 +790,21 @@ namespace dragonBones {
                 }
 
                 if (isSkinned || isSurface) { // Compatible.
+                    return;
+                }
+            }
+
+            if (this._shapeData !== null && this._display === this._shapeDisplay) {
+                const isSkinned = this._geometryData !== null && this._geometryData.weight !== null;
+
+                if (this._shapeDirty || this._verticesDirty || (isSkinned && this._isBonesUpdate())) {
+                    this._verticesDirty = false;
+                    this._shapeDirty = false;
+                    this._updateShape();
+                }
+
+                if (isSkinned) { // Shape vertices are already in armature space.
+                    this._identityTransform();
                     return;
                 }
             }
@@ -895,7 +967,7 @@ namespace dragonBones {
 
                 if (
                     prevDisplay !== null &&
-                    prevDisplay !== this._rawDisplay && prevDisplay !== this._meshDisplay &&
+                    prevDisplay !== this._rawDisplay && prevDisplay !== this._meshDisplay && prevDisplay !== this._shapeDisplay &&
                     !this._hasDisplay(prevDisplay)
                 ) {
                     if (prevDisplay instanceof Armature) {
@@ -908,7 +980,7 @@ namespace dragonBones {
 
                 if (
                     value !== null &&
-                    value !== this._rawDisplay && value !== this._meshDisplay &&
+                    value !== this._rawDisplay && value !== this._meshDisplay && value !== this._shapeDisplay &&
                     !this._hasDisplay(prevDisplay) &&
                     !(value instanceof Armature)
                 ) {
@@ -1197,6 +1269,12 @@ namespace dragonBones {
          */
         public get meshDisplay(): any {
             return this._meshDisplay;
+        }
+        /**
+         * @private
+         */
+        public get shapeDisplay(): any {
+            return this._shapeDisplay;
         }
         /**
          * - The display object that the slot displays at this time.
