@@ -171,7 +171,7 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 3. **阶段三**：活跃线物理迁移到 `packages/` + workspaces + `dist/` 不入库；
    legacy 目录原地冻结、不迁移。这一步涉及大量文件移动和删除，
    需要能完整 push 的通道（本地 git push），不要用只支持新增/修改的 snapshot 推送硬做。
-4. **阶段四（进行中）**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
+4. **阶段四（已完成）**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
    每个功能一个 PR、带验证：
    ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→
    ✅ Shape 显示与动画（`feat/shape-display`）→
@@ -180,7 +180,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    ✅ Physics 约束（含风扰动、重力，`feat/physics-constraint`）→
    ✅ Mask 方向与更新顺序（`feat/mask`）→
    ✅ 固定频率心跳（`feat/fixed-timestep`）→
-   `fadeIn` 的 `resetToPose` 行为。
+   ✅ 收尾小修复 pivot / dispose / fadeIn（`fix/pivot-dispose-fadein`）。
+   至此 6.0.2 的实质功能已全部移植（剩余差异见文末清单）。
 
 ### 独立时间轴（已移植）
 
@@ -557,4 +558,52 @@ dragonBones.PixiFactory.fixedMaxSteps = 5; // 单帧最多跑几步
 改为核心累加器分步（Pixi 8.x 无需改代码，legacy runtime
 不改代码即可编译，开启后同样受益），开关随时可切换，切换回
 实时模式会清掉累加余数。同提交的 `fadeIn` 设置
-`resetToPose = false` 是另一个小修复，本次未顺带移植。
+`resetToPose = false` 已在收尾批次移植（见下节）。
+
+### 收尾小修复：pivot / dispose / fadeIn（已移植）
+
+- **旋转纹理 pivot**（6.0.2 `619c383`）：图集里旋转存放且带 trim
+  （`frameX/frameY`）的纹理，pivot 不再叠加未旋转坐标系下的 trim
+  偏移，修复显示位置偏移一个 trim 量。6.0.2 原修复是无条件去掉
+  trim 偏移；移植版只对旋转纹理去掉，未旋转的 trim 纹理保留偏移
+  （pivot 需要落在 trim 后坐标系里，去掉会让所有 trim 纹理偏移）。
+  需用真实的旋转+trim 导出数据在 Pixi 8 demo 目视确认。
+- **dispose 清理**（6.0.2 `c591017`）：`armature.dispose()` 立即把
+  骨架从时钟摘除，并把约束和骨骼立即回收到对象池，不再等下一次
+  `advanceTime` 才清理（Transform/Physics 约束在 6.0.2 里根本不进
+  约束列表、永远不回收；移植版已注册进约束列表，本次再保证
+  dispose 当场回收）。骨架本体和插槽/显示对象仍走缓冲延迟清理，
+  在事件回调里 dispose 也安全。回收后数组清空，延迟清理不会重复
+  回收；`BaseObject.returnToPool()` 改为幂等，重复 dispose /
+  重复回收是 no-op，不再警告，也不会把已重新借出的对象清掉。
+- **fadeIn 不重置 pose**（6.0.2 `7b2d9f7` 的一半）：
+  `animation.fadeIn(...)` 默认 `resetToPose = false`，新动画没有
+  驱动的骨骼/插槽通道保持当前姿态，不再被 pose 时间轴拉回
+  setup pose，分层叠加动画更平滑。`play()` / `gotoAndPlay*()`
+  仍重置 pose。需要旧行为时对返回值显式设
+  `state.resetToPose = true`。这是行为变化：依赖 fadeIn 自动
+  回正姿态的项目要检查。
+
+### 6.0.2 剩余未移植清单
+
+全面对比 master 与 6.0.2 后，剩余差异只有以下几类，均非遗漏的
+实质功能，等苏总决定是否要做：
+
+1. **Pixi 7.x runtime 与 Demos**：按决策只维护 Pixi 8.x，不移植。
+2. **二进制 `.dbbin` 6.0 布局**：6.0.2 本身也没做（解析器里只有
+   TODO 注释），`timelineConfig` / Shape / Path / Transform /
+   Physics / Mask 等新字段都不能进二进制；旧二进制照常播放。
+   要做需单独设计带版本区分的新布局。
+3. **Path 约束调试绘制**：6.0.2 的 Pixi `debugDraw` 会画 Path
+   约束曲线（绿色），移植版只有包围盒调试绘制。纯调试功能，
+   且原实现用了 Pixi 7 的 `name` 属性（8.x 应为 `label`），
+   要做需适配后单独加。
+4. **版本号与官网链接**：6.0.2 的 `VERSION = "6.0.001"`、
+   package version `6.0.2`、dragonbones.com 链接；master 仍是
+   5.7.0 口径和 LoongBones 链接。发新版时统一决定。
+5. **已用更好实现替代的差异**（不是缺失）：`_updateShape` /
+   `_updateMask` 抽象方法改为可选钩子；Transform/Physics 注册进
+   约束列表并新增权重时间轴（6.0.2 没有）；心跳改为累加器；
+   PixiArmatureDisplay 继承 `Container`（6.0.2 是 `Sprite`）；
+   `useSharedTicker` / `newInstance` 等 master 已有而 6.0.2 没有
+   的 API。旧引擎目录在 6.0.2 被删除，master 按冻结策略保留。

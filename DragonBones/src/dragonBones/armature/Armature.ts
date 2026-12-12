@@ -270,6 +270,32 @@ namespace dragonBones {
         public dispose(): void {
             if (this._armatureData !== null) {
                 this._lockUpdate = true;
+
+                if (this._clock !== null) { // Stop updating immediately.
+                    this._clock.remove(this);
+                    this._clock = null;
+                }
+
+                // Return constraints and bones to the pool right away
+                // (6.0.2 "dispose not clean" fix): the armature itself is
+                // only cleared on the next DragonBones.advanceTime, and
+                // transform/physics constraints used to never be returned
+                // at all. The arrays are emptied so the deferred _onClear
+                // does not return them a second time, and slots/displays
+                // are still released by that deferred clear, which is safe
+                // to call from event handlers during advanceTime.
+                for (const constraint of this._constraints) {
+                    constraint.returnToPool();
+                }
+
+                this._constraints.length = 0;
+
+                for (const bone of this._bones) {
+                    bone.returnToPool();
+                }
+
+                this._bones.length = 0;
+
                 this._dragonBones.bufferObject(this);
             }
         }

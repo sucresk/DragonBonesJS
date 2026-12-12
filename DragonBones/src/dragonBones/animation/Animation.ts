@@ -569,6 +569,12 @@ namespace dragonBones {
             layer: number = 0, group: string | null = null, fadeOutMode: AnimationFadeOutMode = AnimationFadeOutMode.SameLayerAndGroup
         ): AnimationState | null {
             this._animationConfig.clear();
+            // fadeIn blends from the current pose: channels the new
+            // animation does not drive keep their current values instead
+            // of snapping back to the setup pose (6.0.2 behaviour).
+            // Set state.resetToPose = true on the returned state to opt
+            // back into pose resetting. play()/gotoAndPlay*() still reset.
+            this._animationConfig.resetToPose = false;
             this._animationConfig.fadeOutMode = fadeOutMode;
             this._animationConfig.playTimes = playTimes;
             this._animationConfig.layer = layer;
