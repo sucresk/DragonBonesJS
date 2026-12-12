@@ -64,6 +64,24 @@ namespace dragonBones {
 
         public offset: number;
         /**
+         * - The shape definition name. Empty for legacy inline shapes.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 形状定义名称。旧内嵌形状为空。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public name: string;
+        /**
+         * - Whether this shape is a shared library definition owned by
+         *   DragonBonesData. Shared shapes must not be returned to the pool
+         *   by display data that references them.
+         * @internal
+         */
+        public isShared: boolean;
+        /**
          * @private
          */
         public x: number;
@@ -99,6 +117,8 @@ namespace dragonBones {
         public readonly paths: Array<ShapePath> = [];
 
         protected _onClear(): void {
+            this.name = "";
+            this.isShared = false;
             this.x = 0.0;
             this.y = 0.0;
             this.offset = 0;

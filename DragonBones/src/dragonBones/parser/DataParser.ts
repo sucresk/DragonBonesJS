@@ -93,6 +93,7 @@ namespace dragonBones {
         protected static readonly PIVOT: string = "pivot";
         protected static readonly AABB: string = "aabb";
         protected static readonly COLOR: string = "color";
+        protected static readonly OPACITY: string = "opacity";
 
         protected static readonly VERSION: string = "version";
         protected static readonly COMPATIBLE_VERSION: string = "compatibleVersion";

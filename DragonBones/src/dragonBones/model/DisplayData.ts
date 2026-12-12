@@ -242,17 +242,32 @@ namespace dragonBones {
         }
 
         public shape: ShapeData | null = null; // Initial value.
+        /**
+         * - Instance colour multiplier (0xRRGGBB) applied over the shape
+         *   fill and stroke colours at render time. The shared shape
+         *   definition is never modified.
+         * @internal
+         */
+        public color: number;
+        /**
+         * - Instance opacity multiplier applied over the shape fill and
+         *   stroke opacity at render time.
+         * @internal
+         */
+        public opacity: number;
 
         protected _onClear(): void {
             super._onClear();
 
-            if (this.shape !== null) {
+            if (this.shape !== null && !this.shape.isShared) {
                 this.shape.returnToPool();
             }
 
             this.type = DisplayType.Shape;
             this.geometry.clear();
             this.shape = null;
+            this.color = 0xffffff;
+            this.opacity = 1.0;
         }
     }
 }

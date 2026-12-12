@@ -359,6 +359,22 @@ namespace dragonBones {
             }
         }
 
+        private static _multiplyColor(color: number, tint: number): number {
+            if (tint === 0xffffff) {
+                return color;
+            }
+
+            const r = Math.round(((color >> 16) & 0xff) * ((tint >> 16) & 0xff) / 255);
+            const g = Math.round(((color >> 8) & 0xff) * ((tint >> 8) & 0xff) / 255);
+            const b = Math.round((color & 0xff) * (tint & 0xff) / 255);
+            return (r << 16) | (g << 8) | b;
+        }
+
+        private static _multiplyOpacity(opacity: number, multiplier: number): number {
+            const alpha = opacity * multiplier;
+            return alpha < 0.0 ? 0.0 : alpha > 1.0 ? 1.0 : alpha;
+        }
+
         protected _updateShape(): void {
             const shapeData = this._shapeData;
             const shapeDisplay = this._renderDisplay as PIXI.Graphics;
@@ -453,14 +469,20 @@ namespace dragonBones {
 
                 const style = path.style;
                 if (style.fill) {
-                    shapeDisplay.fill({ color: style.fill.color, alpha: style.fill.opacity });
+                    shapeDisplay.fill({
+                        color: PixiSlot._multiplyColor(style.fill.color, this._shapeColor),
+                        alpha: PixiSlot._multiplyOpacity(style.fill.opacity, this._shapeOpacity)
+                    });
                 }
 
                 if (style.stroke) {
                     shapeDisplay.stroke({
                         width: style.stroke.width || 1,
-                        color: style.stroke.color || 0,
-                        alpha: style.stroke.opacity !== undefined ? style.stroke.opacity : 1.0
+                        color: PixiSlot._multiplyColor(style.stroke.color || 0, this._shapeColor),
+                        alpha: PixiSlot._multiplyOpacity(
+                            style.stroke.opacity !== undefined ? style.stroke.opacity : 1.0,
+                            this._shapeOpacity
+                        )
                     });
                 }
             }
