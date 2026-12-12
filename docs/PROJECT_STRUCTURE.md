@@ -10,13 +10,15 @@
 - **旧引擎 runtime 冻结维护（legacy）**：Pixi 4.x / 5.x、Cocos 1.x、Egret 4.x、
   Phaser 2.x / 3.x、Hilo 1.x、ThreeJS 等都太老了。这次只做最小修复到**能编译通过、能用即可**，
   不做深度重构、不补完整类型体系，后续不再更新这些老库。
-- **新功能只加在核心 + 最新库**：核心 `DragonBones/` 和最新 Pixi 8.x runtime 是唯一活跃线。
-  后续 6.0.2 功能移植也只面向核心 + Pixi 8.x，**不要求旧引擎逐个适配**
+- **新功能只加在核心 + 最新库**：核心 `DragonBones/` 和 Pixi 8.x / 7.x runtime 是活跃线
+  （2026-12-12 新增 Pixi 7.x，编辑器使用 Pixi 7；7.x 与 8.x 同为现行 runtime，
+  新功能双写、功能保持一致，含 Shape/Mask/粒子双产物）。**不要求旧引擎逐个适配**
   `_updateShape` / `_updateMask` 等新核心 API；如果核心演进导致某个 legacy runtime 编译不过，
   处理方式是让它停留在最后一个可编译版本（或从 `build:all` 移除），而不是为它适配新功能，
   更不能让 legacy 阻塞核心演进。
-- **日常开发只看 core + pixi8**：`build:all` / `typecheck` 包含全部能通过的 runtime，
-  用作改动核心共享文件时的回归检查；日常迭代只需跑 `build:core` 和 `build:pixi8`。
+- **日常开发只看 core + pixi8 + pixi7**：`build:all` / `typecheck` 包含全部能通过的 runtime，
+  用作改动核心共享文件时的回归检查；日常迭代跑 `build:core`、`build:pixi8`、`build:pixi7`
+  （含各自 `:full` 完整版）。
 - 各引擎 Demos 同属 legacy，不再投入修复（既有错误见下方验证表说明）。
 
 ## 当前结构的问题
@@ -660,3 +662,26 @@ dragonBones.PixiFactory.fixedMaxSteps = 5; // 单帧最多跑几步
 - 渲染：ParticleContainer + PIXI.Particle 对象池（纹理/内置/
   烘焙 Shape），Graphics 池逐个绘制未烘焙 Shape（上限 200）。
   注意 PIXI.Particle 数字 tint 按 BGR 存储，渲染层已交换红蓝。
+
+### Pixi 7.x runtime（2026-12-12 新增）
+
+编辑器使用 Pixi 7，新增 `Pixi/7.x/`，功能与 Pixi 8.x 一致：图片/网格/
+Shape/Mask/粒子（双产物：标准版 `dragonBones.js` 不含粒子，完整版
+`dragonBones.full.js` 含粒子）、固定频率心跳、旋转纹理修复。API 命名与
+8.x 相同。已按 pixi.js 7.4.3 真实渲染验证（火焰/爆炸/Shape 外观烘焙
+开与关/Shape Mask/纹理外观/旋转纹理）。
+
+与 8.x 的适配差异：`SimpleMesh`（非 `MeshSimple`）+ `uvBuffer.update`；
+`setTransform`（非 `updateTransform(object)`）；`BLEND_MODES` 枚举
+（非字符串）；Graphics 旧 API（`lineStyle`/`beginFill`/`endFill`/
+`drawRect`/`drawEllipse`/`drawCircle`，样式须在路径前设置）；
+`Texture` 位置参数构造 + `BaseTexture`（非 options + `TextureSource`）；
+容器 `name`（非 `label`）；粒子用 `ParticleContainer` 子 Sprite 对象池
++ `setProperties` 动态属性（v7 无 `PIXI.Particle`），Sprite tint 为
+普通 RGB（无 BGR 交换），粒子 blendMode 字符串映射到枚举后作用于
+ParticleContainer 与矢量 Graphics。
+
+`Pixi/7.x/libs/pixi.js.d.ts` 是只覆盖本 runtime 所用 API 的最小类型
+声明（约 7 KB），不 vendor 官方全量声明（约 940 KB）；应用项目需要
+完整类型时用官方 pixi.js 包类型。构建：根目录 `build:pixi7` /
+`build:pixi7:full`，已纳入 `build:all` 与 `typecheck`。

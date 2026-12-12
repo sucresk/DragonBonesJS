@@ -1,0 +1,14 @@
+{
+  "name": "dragonbones-pixi7",
+  "version": "6.0.0",
+  "main": "",
+  "scripts": {
+    "build": "tsc --skipLibCheck && uglifyjs ./out/dragonBones.js -o ./out/dragonBones.min.js -m",
+    "build:full": "tsc -p tsconfig.full.json --skipLibCheck && uglifyjs ./out/dragonBones.full.js -o ./out/dragonBones.full.min.js -m",
+    "build:all": "npm run build && npm run build:full"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "uglify-js": "^3.0.26"
+  }
+}

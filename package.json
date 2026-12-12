@@ -34,9 +34,11 @@
     "build:phaser2": "npm --prefix Phaser/2.x run build",
     "build:hilo": "npm --prefix Hilo/1.x run build",
     "build:three": "npm --prefix ThreeJS/Current run build",
-    "build:all": "npm run build:core && npm run build:pixi8 && npm run build:pixi5 && npm run build:pixi4 && npm run build:cocos && npm run build:egret && npm run build:phaser && npm run build:phaser2 && npm run build:hilo && npm run build:three",
-    "typecheck": "npx tsc -p DragonBones --noEmit && npx tsc -p Pixi/8.x --noEmit && npx tsc -p Pixi/5.x --noEmit && npx tsc -p Pixi/4.x --noEmit && npx tsc -p Cocos/1.x --noEmit && npx tsc -p Egret/4.x --noEmit && npx tsc -p Phaser/3.x --noEmit && npx tsc -p Phaser/2.x --noEmit && npx tsc -p Hilo/1.x --noEmit && npx tsc -p ThreeJS/Current --noEmit",
-    "build:pixi8:full": "npm --prefix Pixi/8.x run build:full"
+    "build:all": "npm run build:core && npm run build:pixi8 && npm run build:pixi8:full && npm run build:pixi7 && npm run build:pixi7:full && npm run build:pixi5 && npm run build:pixi4 && npm run build:cocos && npm run build:egret && npm run build:phaser && npm run build:phaser2 && npm run build:hilo && npm run build:three",
+    "typecheck": "npx tsc -p DragonBones --noEmit && npx tsc -p Pixi/8.x --noEmit && npx tsc -p Pixi/7.x --noEmit && npx tsc -p Pixi/5.x --noEmit && npx tsc -p Pixi/4.x --noEmit && npx tsc -p Cocos/1.x --noEmit && npx tsc -p Egret/4.x --noEmit && npx tsc -p Phaser/3.x --noEmit && npx tsc -p Phaser/2.x --noEmit && npx tsc -p Hilo/1.x --noEmit && npx tsc -p ThreeJS/Current --noEmit",
+    "build:pixi8:full": "npm --prefix Pixi/8.x run build:full",
+    "build:pixi7": "npm --prefix Pixi/7.x run build",
+    "build:pixi7:full": "npm --prefix Pixi/7.x run build:full"
   },
   "dependencies": {
     "typescript": "^5.8.3",
