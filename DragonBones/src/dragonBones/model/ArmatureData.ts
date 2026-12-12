@@ -265,6 +265,15 @@ namespace dragonBones {
                         break;
                     }
 
+                    // A transform constrained bone must be solved after its
+                    // target bone (unless it constrains itself).
+                    if (constraint instanceof TransformConstraintData && constraint.bones.indexOf(bone) >= 0) {
+                        if (constraint.target !== bone && this.sortedBones.indexOf(constraint.target) < 0) {
+                            flag = true;
+                            break;
+                        }
+                    }
+
                     // A path constraint bone must be solved after the bones
                     // that define the path itself: the path slot parent for an
                     // unskinned path, or every rigging bone for a skinned

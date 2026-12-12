@@ -74,6 +74,14 @@ namespace dragonBones {
          * @internal
          */
         public _hasConstraint: boolean;
+        /**
+         * @internal
+         */
+        public _transformConstraints: Array<TransformConstraint> | null;
+        /**
+         * @internal
+         */
+        public _targetTransformConstraints: Array<TransformConstraint> | null;
         protected _visible: boolean;
         protected _cachedFrameIndex: number;
         /**
@@ -99,6 +107,8 @@ namespace dragonBones {
             this._childrenTransformDirty = false;
             this._localDirty = true;
             this._hasConstraint = false;
+            this._transformConstraints = null;
+            this._targetTransformConstraints = null;
             this._visible = true;
             this._cachedFrameIndex = -1;
             this._boneData = null as any; //
@@ -326,6 +336,46 @@ namespace dragonBones {
                 }
 
                 global.toMatrix(globalTransformMatrix);
+            }
+            // Transform constraints blend from the freshly computed global
+            // transform, so any recompute of this bone (as constrained bone
+            // or as target) makes them dirty for this frame. Without this
+            // gate a partial weight would re-blend the already blended
+            // result every idle frame and creep toward the target.
+            if (this._transformConstraints !== null) {
+                for (const constraint of this._transformConstraints) {
+                    constraint._dirty = true;
+                }
+            }
+
+            if (this._targetTransformConstraints !== null) {
+                for (const constraint of this._targetTransformConstraints) {
+                    constraint._dirty = true;
+                }
+            }
+        }
+        /**
+         * @internal
+         */
+        public _addTransformConstraint(constraint: TransformConstraint): void {
+            if (this._transformConstraints === null) {
+                this._transformConstraints = [];
+            }
+
+            if (this._transformConstraints.indexOf(constraint) < 0) {
+                this._transformConstraints.push(constraint);
+            }
+        }
+        /**
+         * @internal
+         */
+        public _addTargetTransformConstraint(constraint: TransformConstraint): void {
+            if (this._targetTransformConstraints === null) {
+                this._targetTransformConstraints = [];
+            }
+
+            if (this._targetTransformConstraints.indexOf(constraint) < 0) {
+                this._targetTransformConstraints.push(constraint);
             }
         }
         /**

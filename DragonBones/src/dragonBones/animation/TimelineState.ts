@@ -1077,6 +1077,43 @@ namespace dragonBones {
     /**
      * @internal
      */
+    export class TransformConstraintWeightTimelineState extends MutilpleValueTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.TransformConstraintWeightTimelineState]";
+        }
+
+        protected _onUpdateFrame(): void {
+            super._onUpdateFrame();
+
+            const transformConstraint = this.target as TransformConstraint;
+            if (this._timelineData !== null) {
+                const result = this._rd;
+                transformConstraint._rotateWeight = result[0];
+                transformConstraint._scaleWeight = result[1];
+                transformConstraint._translateWeight = result[2];
+            }
+            else {
+                const transformConstraintData = transformConstraint._constraintData as TransformConstraintData;
+                transformConstraint._rotateWeight = transformConstraintData.rotateWeight;
+                transformConstraint._scaleWeight = transformConstraintData.scaleWeight;
+                transformConstraint._translateWeight = transformConstraintData.translateWeight;
+            }
+
+            transformConstraint.invalidUpdate();
+            this.dirty = false;
+        }
+
+        public init(armature: Armature, animationState: AnimationState, timelineData: TimelineData | null): void {
+            super.init(armature, animationState, timelineData);
+
+            this._valueCount = 3;
+            this._valueOffset = this._animationData.frameFloatOffset;
+            this._valueArray = this._animationData.parent.parent.frameFloatArray;
+        }
+    }
+    /**
+     * @internal
+     */
     export class IKConstraintTimelineState extends DoubleValueTimelineState {
         public static toString(): string {
             return "[class dragonBones.IKConstraintTimelineState]";

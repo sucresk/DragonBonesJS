@@ -241,6 +241,23 @@ namespace dragonBones {
                         armature._addConstraint(pathConstraint);
                         break;
 
+                    case ConstraintType.Transform: {
+                        // One runtime constraint per constrained bone, all
+                        // sharing the same data (and name, for timelines).
+                        const transformConstraintData = constraintData as TransformConstraintData;
+                        for (let i = 0, l = transformConstraintData.bones.length; i < l; ++i) {
+                            const transformConstraint = BaseObject.borrowObject(TransformConstraint);
+                            transformConstraint.index = i;
+                            transformConstraint.init(constraintData, armature);
+                            armature._addConstraint(transformConstraint);
+                            // Solved before IK/Path constraints on the same
+                            // bone, matching the 6.0.2 update order.
+                            armature._constraints.splice(armature._constraints.indexOf(transformConstraint), 1);
+                            armature._constraints.unshift(transformConstraint);
+                        }
+                        break;
+                    }
+
                     default:
                         const constraint = BaseObject.borrowObject(IKConstraint);
                         constraint.init(constraintData, armature);
