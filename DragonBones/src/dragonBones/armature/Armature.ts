@@ -711,6 +711,24 @@ namespace dragonBones {
             return pathConstraints;
         }
         /**
+         * - Get all transform constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的变换约束。
+         * @language zh_CN
+         */
+        public getTransformConstraints(): Array<TransformConstraint> {
+            const transformConstraints: Array<TransformConstraint> = [];
+            for (const constraint of this._constraints) {
+                if (constraint instanceof TransformConstraint) {
+                    transformConstraints.push(constraint);
+                }
+            }
+
+            return transformConstraints;
+        }
+        /**
          * - Whether to flip the armature horizontally.
          * @version DragonBones 5.5
          * @language en_US

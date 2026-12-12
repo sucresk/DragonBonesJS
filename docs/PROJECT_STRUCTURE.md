@@ -175,7 +175,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    每个功能一个 PR、带验证：
    ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→
    ✅ Shape 显示与动画（`feat/shape-display`）→
-   ✅ Path 约束与动画（`feat/path-constraint`）→ Transform 约束 → Physics 约束（含风扰动、重力）→
+   ✅ Path 约束与动画（`feat/path-constraint`）→
+   ✅ Transform 约束（`feat/transform-constraint`）→ Physics 约束（含风扰动、重力）→
    Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
@@ -341,3 +342,68 @@ spacing 百分比原让 fixed 模式间距残留旧值；无约束时间轴的�
 原会给 Path 约束建 IK pose 时间轴写错字段，移植版建 Path pose
 时间轴恢复 position/spacing/权重；骨骼排序加了循环依赖防死循环。
 二进制 `.dbbin` 暂不支持携带新的 Path 动画/权重字段，旧二进制照常播放。
+
+### Transform 约束（已移植）
+
+让一根或多根骨骼按权重跟随目标骨骼的平移/旋转/缩放。约束数据在
+骨架顶层 `transform` 数组：
+
+```json
+"transform": [{
+  "name": "tc", "target": "targetBone", "bones": ["bone1", "bone2"],
+  "rotateWeight": 1, "scaleWeight": 0.5, "translateWeight": 1,
+  "local": false, "relative": false,
+  "offset": { "x": 10, "y": 0, "skX": 30, "scX": 0.5, "scY": 0 }
+}]
+```
+
+语义：
+
+- `bones` 里每根骨骼各建一个运行时约束实例（共享同一份数据与
+  名字），`armature.getTransformConstraints()` 可拿到全部实例。
+- 世界模式（`local: false`，默认）：受约束骨骼的全局变换按权重向
+  目标骨骼的全局变换混合；`offset.x/y` 在目标空间内（会被目标的
+  旋转/缩放变换），`offset.skX` 是附加旋转（度，也接受
+  `rotate`/`skY` 写法），`offset.scX/scY` 是附加缩放量。
+- 本地模式（`local: true`）：改用目标骨骼在其父骨骼空间的本地
+  变换值（位置/旋转/缩放）混合进受约束骨骼的全局变换，
+  `offset` 直接相加。这是 6.0.2 的本地模式语义。
+- 权重为 0 的通道不跟随；没有剪切（shear）权重，受约束骨骼
+  原有剪切保留。`relative` 字段照常解析，但 6.0.2 求解器未使用，
+  移植版同样不生效，待编辑器语义确认后再实现。
+- 求解顺序：骨骼排序保证目标骨骼先于受约束骨骼求解（链式
+  Transform 约束也成立）；同一根骨骼上 Transform 先于 IK/Path
+  求解（6.0.2 的顺序）。部分权重只在骨骼或目标变换重算的帧
+  混合一次，空闲帧不重复混合、不会向目标爬行。
+
+动画可驱动权重（6.0.2 本身没有这条时间轴，移植版按 Path 权重
+时间轴的同构格式新增，编辑器导出格式待确认）：动画顶层
+`transform` 数组，`weight` 帧 `value` 为
+`[rotateWeight, scaleWeight, translateWeight]`；没有该时间轴的
+动画会用 pose 时间轴把权重恢复为约束数据值。
+
+```json
+"animation": [{
+  "duration": 24, "name": "idle",
+  "transform": [{
+    "name": "tc",
+    "weight": [
+      { "duration": 12, "tweenEasing": 0, "value": [0, 0, 0] },
+      { "duration": 12, "value": [1, 1, 1] }
+    ]
+  }]
+}]
+```
+
+Pixi 8.x 无需渲染代码，Transform 是纯核心计算；legacy runtime
+不改代码即可编译，核心求解对所有引擎一致生效。
+
+与 6.0.2 原实现的差异：原实现不把约束注册进骨架约束列表、
+靠 `Bone` 上的单引用驱动（同一骨骼多个 Transform 约束会互相
+覆盖、约束不进 pose 时间轴、对象池不回收），移植版接入标准
+约束流程；原实现缺 `offset` 时解析崩溃，移植版缺省为 0；
+原实现 `offset` 旋转只读 `skX`，移植版兼容 `rotate`/`skY`；
+原实现旋转混合走线性插值（跨 ±180° 会绕远路），移植版走
+最短弧；原实现部分权重在空闲帧重复混合向目标爬行，移植版
+用 dirty 门控并在混合前重置为未约束姿态。二进制 `.dbbin`
+暂不支持携带 Transform 约束，旧二进制照常播放。

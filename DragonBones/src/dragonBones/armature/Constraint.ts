@@ -227,6 +227,188 @@ namespace dragonBones {
     /**
      * @internal
      */
+    export class TransformConstraint extends Constraint {
+        public static toString(): string {
+            return "[class dragonBones.TransformConstraint]";
+        }
+
+        private readonly _helpMatrix1: Matrix = new Matrix();
+        private readonly _helpMatrix2: Matrix = new Matrix();
+        private readonly _helpTransform: Transform = new Transform();
+
+        /**
+         * - Index of the constrained bone in the constraint data bones.
+         * @internal
+         */
+        public index: number = -1;
+        /**
+         * @internal
+         */
+        public _dirty: boolean = true;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _rotateWeight: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _scaleWeight: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _translateWeight: number;
+
+        protected _onClear(): void {
+            super._onClear();
+
+            this._constraintData = null as any; //
+            this.index = -1;
+            this._dirty = true;
+            this._rotateWeight = 0.0;
+            this._scaleWeight = 0.0;
+            this._translateWeight = 0.0;
+        }
+
+        public init(constraintData: ConstraintData, armature: Armature): void {
+            if (this._constraintData !== null || this.index < 0) {
+                return;
+            }
+
+            const transformConstraintData = constraintData as TransformConstraintData;
+            if (this.index >= transformConstraintData.bones.length) {
+                return;
+            }
+
+            this._constraintData = constraintData;
+            this._armature = armature;
+            this._target = this._armature.getBone(constraintData.target.name) as any;
+            this._bone = this._armature.getBone(transformConstraintData.bones[this.index].name);
+            this._root = this._bone as Bone;
+
+            this._rotateWeight = transformConstraintData.rotateWeight;
+            this._scaleWeight = transformConstraintData.scaleWeight;
+            this._translateWeight = transformConstraintData.translateWeight;
+
+            if (this._root !== null) {
+                this._root._hasConstraint = true;
+                this._root._addTransformConstraint(this);
+            }
+
+            if (this._target !== null) {
+                this._target._addTargetTransformConstraint(this);
+            }
+        }
+
+        public update(): void {
+            if (!this._dirty || this._root === null || this._target === null) {
+                return;
+            }
+
+            this._root.updateByConstraint();
+
+            if (this._rotateWeight === 0.0 && this._scaleWeight === 0.0 && this._translateWeight === 0.0) {
+                this._dirty = false;
+                return;
+            }
+
+            this._target.updateByConstraint();
+            // Blend from the unconstrained pose, not from last frame's
+            // blended result (which is what global still holds when only
+            // the target moved).
+            this._root.forceUpdateTransform();
+            this._compute();
+            this._dirty = false;
+        }
+
+        private _compute(): void {
+            const transformConstraintData = this._constraintData as TransformConstraintData;
+            const offsetX = transformConstraintData.offsetX;
+            const offsetY = transformConstraintData.offsetY;
+            const offsetRotation = transformConstraintData.offsetRotation;
+            const offsetScaleX = transformConstraintData.offsetScaleX;
+            const offsetScaleY = transformConstraintData.offsetScaleY;
+
+            const global = this._root.global;
+            const globalTransformMatrix = this._root.globalTransformMatrix;
+            global.fromMatrix(globalTransformMatrix);
+
+            let targetX = 0.0;
+            let targetY = 0.0;
+            let targetRotation = 0.0;
+            let targetScaleX = 1.0;
+            let targetScaleY = 1.0;
+
+            if (transformConstraintData.local) {
+                // Target transform in its parent space, blended into the
+                // constrained bone global transform (6.0.2 semantics).
+                const localMatrix = this._helpMatrix1.copyFrom(this._target.globalTransformMatrix);
+                if (this._target.parent !== null) {
+                    const parentMatrix = this._helpMatrix2.copyFrom(this._target.parent.globalTransformMatrix);
+                    localMatrix.concat(parentMatrix.invert());
+                }
+
+                const localTransform = this._helpTransform.fromMatrix(localMatrix);
+                targetX = localTransform.x + offsetX;
+                targetY = localTransform.y + offsetY;
+                targetRotation = localTransform.rotation + offsetRotation;
+                targetScaleX = localTransform.scaleX + offsetScaleX;
+                targetScaleY = localTransform.scaleY + offsetScaleY;
+            }
+            else {
+                const targetTransform = this._helpTransform.fromMatrix(this._target.globalTransformMatrix);
+                if (offsetX !== 0.0 || offsetY !== 0.0) {
+                    // Offset is in target space: rotate/scale it by the
+                    // target global matrix.
+                    this._helpMatrix1.copyFrom(this._target.globalTransformMatrix);
+                    this._helpMatrix2.identity();
+                    this._helpMatrix2.tx = offsetX;
+                    this._helpMatrix2.ty = offsetY;
+                    this._helpMatrix2.concat(this._helpMatrix1);
+                    targetX = this._helpMatrix2.tx;
+                    targetY = this._helpMatrix2.ty;
+                }
+                else {
+                    targetX = targetTransform.x;
+                    targetY = targetTransform.y;
+                }
+
+                targetRotation = targetTransform.rotation + offsetRotation;
+                targetScaleX = targetTransform.scaleX + offsetScaleX;
+                targetScaleY = targetTransform.scaleY + offsetScaleY;
+            }
+
+            if (this._translateWeight !== 0.0) {
+                global.x += (targetX - global.x) * this._translateWeight;
+                global.y += (targetY - global.y) * this._translateWeight;
+            }
+
+            if (this._rotateWeight !== 0.0) {
+                global.rotation += Transform.normalizeRadian(targetRotation - global.rotation) * this._rotateWeight;
+            }
+
+            if (this._scaleWeight !== 0.0) {
+                global.scaleX += (targetScaleX - global.scaleX) * this._scaleWeight;
+                global.scaleY += (targetScaleY - global.scaleY) * this._scaleWeight;
+            }
+
+            global.toMatrix(globalTransformMatrix);
+        }
+
+        public invalidUpdate(): void {
+            this._dirty = true;
+
+            if (this._root !== null) {
+                this._root.invalidUpdate();
+            }
+        }
+    }
+
+    /**
+     * @internal
+     */
     export class PathConstraint extends Constraint {
 
         public dirty: boolean;

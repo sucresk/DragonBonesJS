@@ -69,6 +69,7 @@ namespace dragonBones {
         protected static readonly FRAME: string = "frame";
         protected static readonly IK: string = "ik";
         protected static readonly PATH_CONSTRAINT: string = "path";
+        protected static readonly TRANSFORM_CONSTRAINT: string = "transform";
 
         protected static readonly ANIMATION: string = "animation";
         protected static readonly TIMELINE: string = "timeline";
@@ -176,6 +177,10 @@ namespace dragonBones {
         protected static readonly ROTATE_WEIGHT: string = "rotateWeight";
         protected static readonly X_WEIGHT: string = "xWeight";
         protected static readonly Y_WEIGHT: string = "yWeight";
+        protected static readonly SCALE_WEIGHT: string = "scaleWeight";
+        protected static readonly TRANSLATE_WEIGHT: string = "translateWeight";
+        protected static readonly LOCAL: string = "local";
+        protected static readonly RELATIVE: string = "relative";
 
         protected static readonly TARGET_DISPLAY: string = "targetDisplay";
         protected static readonly CLOSED: string = "closed";

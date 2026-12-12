@@ -159,6 +159,7 @@ namespace dragonBones {
         PathConstraintPosition = 31,
         PathConstraintSpacing = 32,
         PathConstraintWeight = 33,
+        TransformConstraintWeight = 34,
 
         AnimationProgress = 40,
         AnimationWeight = 41,
@@ -255,7 +256,8 @@ namespace dragonBones {
      */
     export const enum ConstraintType {
         IK,
-        Path
+        Path,
+        Transform
     }
     /**
      * @private

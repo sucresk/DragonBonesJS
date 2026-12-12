@@ -116,4 +116,48 @@ namespace dragonBones {
             this.bones.push(value);
         }
     }
+    /**
+     * @internal
+     */
+    export class TransformConstraintData extends ConstraintData {
+        public static toString(): string {
+            return "[class dragonBones.TransformConstraintData]";
+        }
+
+        public bones: Array<BoneData> = [];
+
+        public offsetX: number;
+        public offsetY: number;
+        public offsetRotation: number;
+        public offsetScaleX: number;
+        public offsetScaleY: number;
+
+        public rotateWeight: number;
+        public scaleWeight: number;
+        public translateWeight: number;
+
+        public local: boolean;
+        public relative: boolean;
+
+        protected _onClear(): void {
+            super._onClear();
+
+            this.bones.length = 0;
+
+            this.offsetX = 0.0;
+            this.offsetY = 0.0;
+            this.offsetRotation = 0.0;
+            this.offsetScaleX = 0.0;
+            this.offsetScaleY = 0.0;
+
+            this.rotateWeight = 0.0;
+            this.scaleWeight = 0.0;
+            this.translateWeight = 0.0;
+
+            this.local = false;
+            this.relative = false;
+
+            this.type = ConstraintType.Transform;
+        }
+    }
 }

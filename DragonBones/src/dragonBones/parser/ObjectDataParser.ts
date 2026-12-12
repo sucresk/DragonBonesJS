@@ -373,6 +373,16 @@ namespace dragonBones {
                 }
             }
 
+            if (DataParser.TRANSFORM_CONSTRAINT in rawData) {
+                const rawTransformConstraints = rawData[DataParser.TRANSFORM_CONSTRAINT] as Array<any>;
+                for (const rawTransformConstraint of rawTransformConstraints) {
+                    const constraint = this._parseTransformConstraint(rawTransformConstraint);
+                    if (constraint) {
+                        armature.addConstraint(constraint);
+                    }
+                }
+            }
+
             armature.sortBones();
 
             if (DataParser.SLOT in rawData) {
@@ -543,6 +553,66 @@ namespace dragonBones {
                 constraint.root = bone;
                 constraint.bone = null;
             }
+
+            return constraint;
+        }
+
+        protected _parseTransformConstraint(rawData: any): ConstraintData | null {
+            const target = this._armature.getBone(ObjectDataParser._getString(rawData, DataParser.TARGET, ""));
+            if (target === null) {
+                return null;
+            }
+
+            const rawBones = rawData[DataParser.BONES] as Array<string> | undefined;
+            if (!rawBones || rawBones.length === 0) {
+                return null;
+            }
+
+            const bones = new Array<BoneData>();
+            for (const boneName of rawBones) {
+                const bone = this._armature.getBone(boneName);
+                if (bone !== null) {
+                    bones.push(bone);
+                }
+            }
+
+            if (bones.length === 0) {
+                return null;
+            }
+
+            const constraint = BaseObject.borrowObject(TransformConstraintData);
+            constraint.type = ConstraintType.Transform;
+            constraint.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
+            constraint.target = target;
+            constraint.bones = bones;
+            constraint.root = bones[0];
+
+            const rawOffset = (DataParser.OFFSET in rawData ? rawData[DataParser.OFFSET] : null) as any;
+            if (rawOffset !== null && rawOffset !== undefined) {
+                const scale = this._armature.scale;
+                constraint.offsetX = ObjectDataParser._getNumber(rawOffset, DataParser.X, 0.0) * scale;
+                constraint.offsetY = ObjectDataParser._getNumber(rawOffset, DataParser.Y, 0.0) * scale;
+                // 6.0.2 only read skewX; accept the other rotation spellings
+                // the editor may write, in _parseTransform priority order.
+                if (DataParser.ROTATE in rawOffset) {
+                    constraint.offsetRotation = Transform.normalizeRadian(ObjectDataParser._getNumber(rawOffset, DataParser.ROTATE, 0.0) * Transform.DEG_RAD);
+                }
+                else if (DataParser.SKEW_Y in rawOffset) {
+                    constraint.offsetRotation = Transform.normalizeRadian(ObjectDataParser._getNumber(rawOffset, DataParser.SKEW_Y, 0.0) * Transform.DEG_RAD);
+                }
+                else if (DataParser.SKEW_X in rawOffset) {
+                    constraint.offsetRotation = Transform.normalizeRadian(ObjectDataParser._getNumber(rawOffset, DataParser.SKEW_X, 0.0) * Transform.DEG_RAD);
+                }
+
+                constraint.offsetScaleX = ObjectDataParser._getNumber(rawOffset, DataParser.SCALE_X, 0.0);
+                constraint.offsetScaleY = ObjectDataParser._getNumber(rawOffset, DataParser.SCALE_Y, 0.0);
+            }
+
+            constraint.rotateWeight = ObjectDataParser._getNumber(rawData, DataParser.ROTATE_WEIGHT, 0.0);
+            constraint.scaleWeight = ObjectDataParser._getNumber(rawData, DataParser.SCALE_WEIGHT, 0.0);
+            constraint.translateWeight = ObjectDataParser._getNumber(rawData, DataParser.TRANSLATE_WEIGHT, 0.0);
+            constraint.local = ObjectDataParser._getBoolean(rawData, DataParser.LOCAL, false);
+            constraint.relative = ObjectDataParser._getBoolean(rawData, DataParser.RELATIVE, false);
 
             return constraint;
         }
@@ -1141,6 +1211,29 @@ namespace dragonBones {
                             rawTimeline, null, DataParser.WEIGHT, TimelineType.PathConstraintWeight,
                             FrameValueType.Float, 3,
                             this._parsePathConstraintWeightFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addConstraintTimeline(constraintName, timeline);
+                        }
+                    }
+                }
+            }
+
+            if (DataParser.TRANSFORM_CONSTRAINT in rawData) {
+                const rawTimelines = rawData[DataParser.TRANSFORM_CONSTRAINT] as Array<any>;
+                for (const rawTimeline of rawTimelines) {
+                    const constraintName = ObjectDataParser._getString(rawTimeline, DataParser.NAME, "");
+                    const constraint = this._armature.getConstraint(constraintName);
+                    if (constraint === null || constraint.type !== ConstraintType.Transform) {
+                        continue;
+                    }
+
+                    if (rawTimeline[DataParser.WEIGHT]) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.WEIGHT, TimelineType.TransformConstraintWeight,
+                            FrameValueType.Float, 3,
+                            this._parseTransformConstraintWeightFrame
                         );
 
                         if (timeline !== null) {
@@ -2111,6 +2204,18 @@ namespace dragonBones {
             this._frameFloatArray[frameFloatOffset] = rawValue.length > 0 ? rawValue[0] : 1.0;
             this._frameFloatArray[frameFloatOffset + 1] = rawValue.length > 1 ? rawValue[1] : 1.0;
             this._frameFloatArray[frameFloatOffset + 2] = rawValue.length > 2 ? rawValue[2] : 1.0;
+            return frameOffset;
+        }
+
+        protected _parseTransformConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number {
+            const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
+            const frameFloatOffset = this._frameFloatArray.length;
+            // [rotateWeight, scaleWeight, translateWeight]
+            const rawValue = (DataParser.VALUE in rawData ? rawData[DataParser.VALUE] : [0.0, 0.0, 0.0]) as Array<number>;
+            this._frameFloatArray.length += 3;
+            this._frameFloatArray[frameFloatOffset] = rawValue.length > 0 ? rawValue[0] : 0.0;
+            this._frameFloatArray[frameFloatOffset + 1] = rawValue.length > 1 ? rawValue[1] : 0.0;
+            this._frameFloatArray[frameFloatOffset + 2] = rawValue.length > 2 ? rawValue[2] : 0.0;
             return frameOffset;
         }
 
