@@ -32,6 +32,7 @@ namespace dragonBones {
         protected static readonly DATA_VERSION_5_0: string = "5.0";
         protected static readonly DATA_VERSION_5_5: string = "5.5";
         protected static readonly DATA_VERSION_5_6: string = "5.6";
+        protected static readonly DATA_VERSION_6_0: string = "6.0";
         protected static readonly DATA_VERSION: string = DataParser.DATA_VERSION_5_6;
 
         protected static readonly DATA_VERSIONS: Array<string> = [
@@ -39,7 +40,8 @@ namespace dragonBones {
             DataParser.DATA_VERSION_4_5,
             DataParser.DATA_VERSION_5_0,
             DataParser.DATA_VERSION_5_5,
-            DataParser.DATA_VERSION_5_6
+            DataParser.DATA_VERSION_5_6,
+            DataParser.DATA_VERSION_6_0
         ];
 
         protected static readonly TEXTURE_ATLAS: string = "textureAtlas";
@@ -122,6 +124,8 @@ namespace dragonBones {
         protected static readonly PLAY_TIMES: string = "playTimes";
         protected static readonly SCALE: string = "scale";
         protected static readonly OFFSET: string = "offset";
+        protected static readonly LOOP: string = "loop";
+        protected static readonly TIMELINE_CONFIG: string = "timelineConfig";
         protected static readonly POSITION: string = "position";
         protected static readonly DURATION: string = "duration";
         protected static readonly TWEEN_EASING: string = "tweenEasing";
