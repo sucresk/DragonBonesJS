@@ -305,6 +305,28 @@ namespace dragonBones {
         protected _rawDisplay: any = null; // Initial value.
         protected _meshDisplay: any = null; // Initial value.
         protected _shapeDisplay: any = null; // Initial value.
+        protected _particleDisplay: any = null; // Initial value.
+        /**
+         * - Current particle display data, or null when the current display
+         *   is not a particle display (emission stops, live particles fade).
+         * @internal
+         */
+        public _particleDisplayData: ParticleDisplayData | null = null;
+        /**
+         * - Runtime particle emission intensity multiplier. 1 is normal,
+         *   0 stops emission. Combine with the slot colour timeline for
+         *   visual strength.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 运行时粒子发射强度倍率，1 为正常，0 停止发射。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public particleIntensity: number = 1.0;
+        /** @internal */
+        public _particleResetDirty: boolean = false;
         protected _display: any | null = null;
         protected _childArmature: Armature | null;
         /**
@@ -323,7 +345,7 @@ namespace dragonBones {
             for (const dispayFrame of this._displayFrames) {
                 const display = dispayFrame.display;
                 if (
-                    display !== this._rawDisplay && display !== this._meshDisplay && display !== this._shapeDisplay &&
+                    display !== this._rawDisplay && display !== this._meshDisplay && display !== this._shapeDisplay && display !== this._particleDisplay &&
                     disposeDisplayList.indexOf(display) < 0
                 ) {
                     disposeDisplayList.push(display);
@@ -347,6 +369,10 @@ namespace dragonBones {
 
             if (this._shapeDisplay !== null && this._shapeDisplay !== this._rawDisplay && this._shapeDisplay !== this._meshDisplay) {
                 this._disposeDisplay(this._shapeDisplay, false);
+            }
+
+            if (this._particleDisplay !== null && this._particleDisplay !== this._rawDisplay && this._particleDisplay !== this._meshDisplay && this._particleDisplay !== this._shapeDisplay) {
+                this._disposeDisplay(this._particleDisplay, false);
             }
 
             if (this._rawDisplay !== null) {
@@ -394,6 +420,10 @@ namespace dragonBones {
             this._rawDisplay = null;
             this._meshDisplay = null;
             this._shapeDisplay = null;
+            this._particleDisplay = null;
+            this._particleDisplayData = null;
+            this.particleIntensity = 1.0;
+            this._particleResetDirty = false;
             this._display = null;
             this._childArmature = null;
             this._parent = null as any; //
@@ -431,6 +461,32 @@ namespace dragonBones {
          * @internal
          */
         public _updateMask(): void {
+        }
+        /**
+         * - Optional particle hook, called once per armature advance with
+         *   the elapsed seconds after bones and slots updated. The default
+         *   implementation does nothing: the standard build and legacy
+         *   runtimes parse particle data but never simulate or draw it.
+         *   The full Pixi 8.x build overrides it.
+         * @internal
+         */
+        public _updateParticle(passedTime: number): void {
+            // tslint:disable-next-line:no-unused-expression
+            passedTime;
+        }
+        /**
+         * - Restart the slot particle system from its seed on the next
+         *   advance. No-op without particle support.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 下一次推进时按种子重启插槽粒子系统。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public resetParticle(): void {
+            this._particleResetDirty = true;
         }
         protected abstract _updateTransform(): void;
         protected abstract _identityTransform(): void;
@@ -504,6 +560,13 @@ namespace dragonBones {
                     : null;
             this._shapeColor = shapeDisplayData !== null ? shapeDisplayData.color : 0xffffff;
             this._shapeOpacity = shapeDisplayData !== null ? shapeDisplayData.opacity : 1.0;
+
+            const particleDisplayData = (displayData !== null && displayData.type === DisplayType.Particle)
+                ? displayData as ParticleDisplayData
+                : (rawDisplayData !== null && rawDisplayData.type === DisplayType.Particle)
+                    ? rawDisplayData as ParticleDisplayData
+                    : null;
+            this._particleDisplayData = particleDisplayData;
 
             if (this._shapeColor !== prevShapeColor || this._shapeOpacity !== prevShapeOpacity) {
                 this._shapeDirty = true;
@@ -773,7 +836,7 @@ namespace dragonBones {
         /**
          * @internal
          */
-        public init(slotData: SlotData, armatureValue: Armature, rawDisplay: any, meshDisplay: any, shapeDisplay: any = null): void {
+        public init(slotData: SlotData, armatureValue: Armature, rawDisplay: any, meshDisplay: any, shapeDisplay: any = null, particleDisplay: any = null): void {
             if (this._slotData !== null) {
                 return;
             }
@@ -789,6 +852,7 @@ namespace dragonBones {
             this._rawDisplay = rawDisplay;
             this._meshDisplay = meshDisplay;
             this._shapeDisplay = shapeDisplay;
+            this._particleDisplay = particleDisplay;
             //
             this._armature = armatureValue;
             const slotParent = this._armature.getBone(this._slotData.parent.name);
@@ -809,6 +873,10 @@ namespace dragonBones {
 
             if (this._shapeDisplay !== null && this._rawDisplay !== this._shapeDisplay && this._meshDisplay !== this._shapeDisplay) {
                 this._initDisplay(this._shapeDisplay, false);
+            }
+
+            if (this._particleDisplay !== null && this._rawDisplay !== this._particleDisplay && this._meshDisplay !== this._particleDisplay && this._shapeDisplay !== this._particleDisplay) {
+                this._initDisplay(this._particleDisplay, false);
             }
 
             this._onUpdateDisplay();
@@ -1057,7 +1125,7 @@ namespace dragonBones {
 
                 if (
                     prevDisplay !== null &&
-                    prevDisplay !== this._rawDisplay && prevDisplay !== this._meshDisplay && prevDisplay !== this._shapeDisplay &&
+                    prevDisplay !== this._rawDisplay && prevDisplay !== this._meshDisplay && prevDisplay !== this._shapeDisplay && prevDisplay !== this._particleDisplay &&
                     !this._hasDisplay(prevDisplay)
                 ) {
                     if (prevDisplay instanceof Armature) {
@@ -1070,7 +1138,7 @@ namespace dragonBones {
 
                 if (
                     value !== null &&
-                    value !== this._rawDisplay && value !== this._meshDisplay && value !== this._shapeDisplay &&
+                    value !== this._rawDisplay && value !== this._meshDisplay && value !== this._shapeDisplay && value !== this._particleDisplay &&
                     !this._hasDisplay(prevDisplay) &&
                     !(value instanceof Armature)
                 ) {
@@ -1365,6 +1433,12 @@ namespace dragonBones {
          */
         public get shapeDisplay(): any {
             return this._shapeDisplay;
+        }
+        /**
+         * @private
+         */
+        public get particleDisplay(): any {
+            return this._particleDisplay;
         }
         /**
          * - The display object that the slot displays at this time.

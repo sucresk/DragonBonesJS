@@ -77,7 +77,8 @@ namespace dragonBones {
         Mesh = 2,
         BoundingBox = 3,
         Path = 4,
-        Shape = 5
+        Shape = 5,
+        Particle = 6
     }
     /**
      * - Bounding box type.

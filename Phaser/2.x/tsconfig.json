@@ -27,6 +27,7 @@
 		"../../DragonBones/src/dragonBones/model/ConstraintData.ts",
 		"../../DragonBones/src/dragonBones/model/DisplayData.ts",
 		"../../DragonBones/src/dragonBones/model/ShapeData.ts",
+		"../../DragonBones/src/dragonBones/model/ParticleData.ts",
 		"../../DragonBones/src/dragonBones/model/BoundingBoxData.ts",
 		"../../DragonBones/src/dragonBones/model/AnimationData.ts",
 		"../../DragonBones/src/dragonBones/model/AnimationConfig.ts",

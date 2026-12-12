@@ -915,6 +915,24 @@ namespace dragonBones {
                     shapeDisplay.shape = this._parseShape(rawData, shapeDisplay);
                     break;
                 }
+
+                case DisplayType.Particle: {
+                    const particleDisplay = display = BaseObject.borrowObject(ParticleDisplayData);
+                    particleDisplay.name = name;
+                    particleDisplay.path = path.length > 0 ? path : name;
+                    particleDisplay.emissionScale = ObjectDataParser._getNumber(rawData, "emissionScale", 1.0);
+                    particleDisplay.sizeScale = ObjectDataParser._getNumber(rawData, "sizeScale", 1.0);
+                    particleDisplay.seedOffset = ObjectDataParser._getNumber(rawData, "seedOffset", 0);
+                    particleDisplay.intensity = ObjectDataParser._getNumber(rawData, "intensity", 1.0);
+                    const particleName = ObjectDataParser._getString(rawData, DataParser.PARTICLE, "");
+                    particleDisplay.particle = this._data !== null ? this._data.getParticle(particleName) : null;
+                    if (particleDisplay.particle === null) {
+                        // Standard build / missing definition: warn and show
+                        // nothing instead of crashing.
+                        console.warn("Particle definition not found: " + particleName);
+                    }
+                    break;
+                }
             }
 
             if (display !== null) {
@@ -974,6 +992,17 @@ namespace dragonBones {
                     shape.paths.push(path);
                 }
             }
+        }
+
+        protected _parseParticleDefinition(rawData: any, scale: number): ParticleData {
+            if (particleDefinitionParser !== null) {
+                return particleDefinitionParser(rawData, scale);
+            }
+            // Standard build stub: keep the name so references resolve,
+            // skip the configuration (no simulation/rendering code).
+            const particle = BaseObject.borrowObject(ParticleData);
+            particle.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
+            return particle;
         }
 
         protected _parseShapeDefinition(rawData: any, scale: number): ShapeData {
@@ -2833,6 +2862,16 @@ namespace dragonBones {
                         }
                         else {
                             this._rawShapeDefinitions[shape.name] = rawShape;
+                        }
+                    }
+                }
+
+                if (DataParser.PARTICLE in rawData && Array.isArray(rawData[DataParser.PARTICLE])) {
+                    const rawParticles = rawData[DataParser.PARTICLE] as Array<any>;
+                    for (const rawParticle of rawParticles) {
+                        const particle = this._parseParticleDefinition(rawParticle, scale);
+                        if (particle.name.length === 0 || !data.addParticle(particle)) {
+                            particle.returnToPool();
                         }
                     }
                 }

@@ -380,6 +380,11 @@ namespace dragonBones {
                     this._slots[i].update(this._cacheFrameIndex);
                 }
             }
+            // Particles advance after bones/slots so emitters use the final
+            // bone transforms of this frame. Empty hook without support.
+            for (const slot of this._slots) {
+                slot._updateParticle(passedTime);
+            }
             // Update masks only after every slot has updated, so the display
             // order the mask range refers to is final (6.0.2 fix e89c5ba).
             // Every slot gets the call: turning a mask off must clear the
