@@ -276,6 +276,16 @@ namespace dragonBones {
          */
         public _shapeData: ShapeData | null;
         /**
+         * - Instance colour multiplier for the current shape display.
+         * @internal
+         */
+        public _shapeColor: number;
+        /**
+         * - Instance opacity multiplier for the current shape display.
+         * @internal
+         */
+        public _shapeOpacity: number;
+        /**
          * - Whether the current display acts as a mask for neighbouring slots.
          * @internal
          */
@@ -377,6 +387,8 @@ namespace dragonBones {
             this._displayFrame = null;
             this._geometryData = null;
             this._shapeData = null;
+            this._shapeColor = 0xffffff;
+            this._shapeOpacity = 1.0;
             this._boundingBoxData = null;
             this._textureData = null;
             this._rawDisplay = null;
@@ -461,6 +473,8 @@ namespace dragonBones {
             const prevGeometryData = this._geometryData;
             const prevTextureData = this._textureData;
             const prevShapeData = this._shapeData;
+            const prevShapeColor = this._shapeColor;
+            const prevShapeOpacity = this._shapeOpacity;
             let rawDisplayData: DisplayData | null = null;
             let displayData: DisplayData | null = null;
 
@@ -479,6 +493,20 @@ namespace dragonBones {
                 this._boundingBoxData = this._displayFrame.getBoundingBox();
                 this._textureData = this._displayFrame.getTextureData();
                 this._shapeData = this._displayFrame.getShapeData();
+            }
+
+            // Shape instance overrides follow the same display data that
+            // supplied the shape (see DisplayFrame.getShapeData).
+            const shapeDisplayData = (displayData !== null && displayData.type === DisplayType.Shape)
+                ? displayData as ShapeDisplayData
+                : (rawDisplayData !== null && rawDisplayData.type === DisplayType.Shape)
+                    ? rawDisplayData as ShapeDisplayData
+                    : null;
+            this._shapeColor = shapeDisplayData !== null ? shapeDisplayData.color : 0xffffff;
+            this._shapeOpacity = shapeDisplayData !== null ? shapeDisplayData.opacity : 1.0;
+
+            if (this._shapeColor !== prevShapeColor || this._shapeOpacity !== prevShapeOpacity) {
+                this._shapeDirty = true;
             }
 
             // Mask config follows the raw display data (6.0.2 semantics), so
@@ -598,7 +626,7 @@ namespace dragonBones {
                     }
                 }
 
-                if (this._shapeData !== prevShapeData) {
+                if (this._shapeData !== prevShapeData || this._shapeData !== null) {
                     this._shapeDirty = true;
                 }
 
@@ -851,7 +879,7 @@ namespace dragonBones {
                 }
             }
 
-            if (this._shapeData !== null && this._display === this._shapeDisplay) {
+            if (this._shapeDisplay !== null && this._display === this._shapeDisplay) {
                 const isSkinned = this._geometryData !== null && this._geometryData.weight !== null;
 
                 if (this._shapeDirty || this._verticesDirty || (isSkinned && this._isBonesUpdate())) {

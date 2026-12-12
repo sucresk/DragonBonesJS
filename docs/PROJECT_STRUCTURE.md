@@ -219,10 +219,14 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 `[c0.x, c0.y, p.x, p.y, c1.x, c1.y]`（锚点前的控制点、锚点、锚点后的控制点），
 `paths` 按索引引用贝塞尔点，每条路径带自己的填充与描边样式：
 
+形状定义放在骨架文件顶层的 Shape 定义库里存一份，插槽显示只引用
+定义名并带少量实例覆盖，同一形状挂多个插槽不重复存数据、改定义
+所有引用同步。编辑器应只导出这种新格式：
+
 ```json
-"display": [{
-  "name": "shape1", "type": "shape",
-  "shape": {
+{
+  "shape": [{
+    "name": "star",
     "vertices": [-10, 0, 0, 0, 10, 0, 10, 20, 20, 20, 30, 20],
     "paths": [{
       "indexes": [0, 1, 0],
@@ -231,9 +235,26 @@ package.json       # workspaces: ["packages/*", "examples/*"]
         "stroke": { "color": 65280, "opacity": 1, "width": 2 }
       }
     }]
-  }
-}]
+  }],
+  "armature": [{ "skin": [{ "slot": [{
+    "name": "s",
+    "display": [{
+      "name": "shape1", "type": "shape", "shape": "star",
+      "color": 16711680, "opacity": 0.8
+    }]
+  }] }] }]
+}
 ```
+
+实例覆盖只有两个：`color` 是乘色（0xRRGGBB 数字，也接受
+`"#RRGGBB"`），对填充和描边颜色逐通道相乘；`opacity` 是透明度
+倍率。覆盖在渲染时应用，不修改共享定义。定义只解析一份共享
+`ShapeData`，每个实例的 geometry（权重、pose、形变身份）仍是
+独立的。引用找不到定义时警告并按空显示处理，不崩溃。
+
+旧的内嵌格式只读兼容：`display.shape` 是
+`{ "vertices": [...], "paths": [...] }` 对象时按原方式解析，
+行为与改造前一致；是字符串时查定义库。
 
 动画里加 `shape` 时间轴即可驱动形状顶点形变（与 mesh 的 FFD 同构，
 帧的 `vertices` 是相对基础顶点的偏移，支持 `offset` 稀疏写法）：
@@ -248,7 +269,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 }]
 ```
 
-Shape 支持 skinned（显示上带 `weights`/`slotPose`/`bonePose`，权重按
+Shape 支持 skinned（权重和 pose 继续留在 display 实例上，定义库只存
+顶点、路径和样式；显示上带 `weights`/`slotPose`/`bonePose`，权重按
 贝塞尔点展开后的每个顶点计算，和 mesh 的 rigging 一致），此时顶点在
 骨架空间解析、显示对象变换为单位变换；不带权重时形状跟随插槽变换。
 

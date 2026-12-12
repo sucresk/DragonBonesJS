@@ -106,6 +106,24 @@ namespace dragonBones {
          */
         public readonly armatures: Map<ArmatureData> = {};
         /**
+         * - All shared shape definition names.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 所有的共享形状定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public readonly shapeNames: Array<string> = [];
+        /**
+         * - Shared shape definitions declared at the top level of the data
+         *   file. Shape displays reference these by name instead of
+         *   embedding a copy of the vertices and paths.
+         * @private
+         */
+        public readonly shapes: Map<ShapeData> = {};
+        /**
          * @internal
          */
         public binary: ArrayBuffer;
@@ -148,6 +166,11 @@ namespace dragonBones {
                 delete this.armatures[k];
             }
 
+            for (let k in this.shapes) {
+                this.shapes[k].returnToPool();
+                delete this.shapes[k];
+            }
+
             if (this.userData !== null) {
                 this.userData.returnToPool();
             }
@@ -160,6 +183,7 @@ namespace dragonBones {
             this.frameIndices.length = 0;
             this.cachedFrames.length = 0;
             this.armatureNames.length = 0;
+            this.shapeNames.length = 0;
             //this.armatures.clear();
             this.binary = null as any; //
             this.intArray = null as any; //
@@ -198,6 +222,34 @@ namespace dragonBones {
          */
         public getArmature(armatureName: string): ArmatureData | null {
             return armatureName in this.armatures ? this.armatures[armatureName] : null;
+        }
+        /**
+         * @internal
+         */
+        public addShape(value: ShapeData): boolean {
+            if (value.name in this.shapes) {
+                console.warn("Same shape: " + value.name);
+                return false;
+            }
+
+            this.shapes[value.name] = value;
+            this.shapeNames.push(value.name);
+            return true;
+        }
+        /**
+         * - Get a shared shape definition by name.
+         * @param shapeName - The shape definition name.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 按名称获取共享形状定义。
+         * @param shapeName - 形状定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public getShape(shapeName: string): ShapeData | null {
+            return shapeName in this.shapes ? this.shapes[shapeName] : null;
         }
     }
 }

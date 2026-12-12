@@ -91,6 +91,27 @@ namespace dragonBones {
             return defaultValue;
         }
 
+        protected static _getColor(rawData: any, key: string, defaultValue: number): number {
+            if (key in rawData) {
+                const value = rawData[key];
+                if (typeof value === "string") {
+                    const text = value.trim();
+                    if (text.charAt(0) === "#") {
+                        const parsed = parseInt(text.substring(1), 16);
+                        return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+                    }
+                    if (text.length > 2 && text.charAt(0) === "0" && (text.charAt(1) === "x" || text.charAt(1) === "X")) {
+                        const parsed = parseInt(text.substring(2), 16);
+                        return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+                    }
+                }
+                const parsed = +value;
+                return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+            }
+
+            return defaultValue;
+        }
+
         protected _rawTextureAtlasIndex: number = 0;
         protected readonly _rawBones: Array<BoneData> = [];
         protected _data: DragonBonesData = null as any; //
@@ -131,6 +152,7 @@ namespace dragonBones {
         private readonly _weightSlotPose: Map<Array<number>> = {};
         private readonly _weightBonePoses: Map<Array<number>> = {};
         private readonly _cacheBones: Map<Array<BoneData>> = {};
+        private readonly _rawShapeDefinitions: Map<any> = {};
         private readonly _slotChildActions: Map<Array<ActionData>> = {};
 
         private _getCurvePoint(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, x4: number, y4: number, t: number, result: Point): void {
@@ -888,6 +910,8 @@ namespace dragonBones {
                     shapeDisplay.geometry.inheritDeform = ObjectDataParser._getBoolean(rawData, DataParser.INHERIT_DEFORM, true);
                     shapeDisplay.name = name;
                     shapeDisplay.path = path.length > 0 ? path : name;
+                    shapeDisplay.color = ObjectDataParser._getColor(rawData, DataParser.COLOR, 0xffffff);
+                    shapeDisplay.opacity = ObjectDataParser._getNumber(rawData, DataParser.OPACITY, 1.0);
                     shapeDisplay.shape = this._parseShape(rawData, shapeDisplay);
                     break;
                 }
@@ -918,39 +942,105 @@ namespace dragonBones {
             }
         }
 
-        protected _parseShape(rawData: any, shapeDisplay: ShapeDisplayData): ShapeData | null {
-            const shape = BaseObject.borrowObject(ShapeData);
+        protected _copyShapePaths(rawShape: any, shape: ShapeData): void {
+            if (rawShape.paths) {
+                for (const rawPath of rawShape.paths) {
+                    // Deep copy: shared definitions must not be mutated through
+                    // the raw data, and instance overrides are applied at
+                    // render time instead of editing these styles.
+                    const path: ShapePath = {
+                        indexes: rawPath.indexes ? rawPath.indexes.slice() : [],
+                        style: {}
+                    };
 
-            if (DataParser.SHAPE in rawData) {
-                const scale = this._armature.scale;
-                const rawShape = rawData[DataParser.SHAPE];
-                const rawVertices = rawShape[DataParser.VERTICES] as Array<number>;
+                    if (rawPath.style) {
+                        if (rawPath.style.fill) {
+                            path.style.fill = {
+                                color: rawPath.style.fill.color,
+                                opacity: rawPath.style.fill.opacity
+                            };
+                        }
 
-                for (let i = 0, l = rawVertices.length; i < l; ++i) {
-                    shape.vertices.push(rawVertices[i] * scale);
-                }
-
-                if (rawShape.paths) {
-                    for (const rawPath of rawShape.paths) {
-                        shape.paths.push(rawPath);
+                        if (rawPath.style.stroke) {
+                            path.style.stroke = {
+                                color: rawPath.style.stroke.color,
+                                opacity: rawPath.style.stroke.opacity,
+                                width: rawPath.style.stroke.width,
+                                type: rawPath.style.stroke.type
+                            };
+                        }
                     }
-                }
 
-                // Vertices live inside the shape object, weights and poses on the display.
-                this._parseGeometry(rawShape, shapeDisplay.geometry, rawData);
-
-                if (DataParser.WEIGHTS in rawData) { // Cache pose data.
-                    const rawSlotPose = rawData[DataParser.SLOT_POSE] as Array<number>;
-                    const rawBonePoses = rawData[DataParser.BONE_POSE] as Array<number>;
-                    const shapeName = this._skin.name + "_" + this._slot.name + "_" + shapeDisplay.name;
-                    this._weightSlotPose[shapeName] = rawSlotPose;
-                    this._weightBonePoses[shapeName] = rawBonePoses;
+                    shape.paths.push(path);
                 }
             }
-            else {
+        }
+
+        protected _parseShapeDefinition(rawData: any, scale: number): ShapeData {
+            const shape = BaseObject.borrowObject(ShapeData);
+            shape.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
+            shape.isShared = true;
+
+            const rawVertices = (rawData[DataParser.VERTICES] || []) as Array<number>;
+            for (let i = 0, l = rawVertices.length; i < l; ++i) {
+                shape.vertices.push(rawVertices[i] * scale);
+            }
+
+            this._copyShapePaths(rawData, shape);
+            return shape;
+        }
+
+        protected _cacheShapePoses(rawData: any, shapeDisplay: ShapeDisplayData): void {
+            if (DataParser.WEIGHTS in rawData) { // Cache pose data.
+                const rawSlotPose = rawData[DataParser.SLOT_POSE] as Array<number>;
+                const rawBonePoses = rawData[DataParser.BONE_POSE] as Array<number>;
+                const shapeName = this._skin.name + "_" + this._slot.name + "_" + shapeDisplay.name;
+                this._weightSlotPose[shapeName] = rawSlotPose;
+                this._weightBonePoses[shapeName] = rawBonePoses;
+            }
+        }
+
+        protected _parseShape(rawData: any, shapeDisplay: ShapeDisplayData): ShapeData | null {
+            if (!(DataParser.SHAPE in rawData)) {
                 console.warn("Data error.\n Please reexport DragonBones Data to fixed the bug.");
+                this._parseGeometry({ vertices: [] }, shapeDisplay.geometry, { vertices: [] });
+                return null;
             }
 
+            const rawShape = rawData[DataParser.SHAPE];
+
+            if (typeof rawShape === "string") { // Reference to the top-level shape library.
+                const shape = this._data !== null ? this._data.getShape(rawShape) : null;
+
+                if (shape === null) {
+                    console.warn("Shape definition not found: " + rawShape);
+                    this._parseGeometry({ vertices: [] }, shapeDisplay.geometry, { vertices: [] });
+                    return null;
+                }
+
+                // Geometry (weights, poses, deform identity) stays per
+                // instance; only vertices and paths are shared.
+                const rawDefinition = this._rawShapeDefinitions[rawShape] || { vertices: [] };
+                this._parseGeometry(rawDefinition, shapeDisplay.geometry, rawData);
+                this._cacheShapePoses(rawData, shapeDisplay);
+                return shape;
+            }
+
+            // Legacy inline shape: { vertices, paths } embedded in the display.
+            const shape = BaseObject.borrowObject(ShapeData);
+            shape.name = ObjectDataParser._getString(rawShape, DataParser.NAME, "");
+            const scale = this._armature.scale;
+            const rawVertices = (rawShape[DataParser.VERTICES] || []) as Array<number>;
+
+            for (let i = 0, l = rawVertices.length; i < l; ++i) {
+                shape.vertices.push(rawVertices[i] * scale);
+            }
+
+            this._copyShapePaths(rawShape, shape);
+
+            // Vertices live inside the shape object, weights and poses on the display.
+            this._parseGeometry(rawShape, shapeDisplay.geometry, rawData);
+            this._cacheShapePoses(rawData, shapeDisplay);
             return shape;
         }
 
@@ -2732,8 +2822,22 @@ namespace dragonBones {
                     data.frameRate = 24;
                 }
 
+                this._data = data;
+
+                if (DataParser.SHAPE in rawData && Array.isArray(rawData[DataParser.SHAPE])) {
+                    const rawShapes = rawData[DataParser.SHAPE] as Array<any>;
+                    for (const rawShape of rawShapes) {
+                        const shape = this._parseShapeDefinition(rawShape, scale);
+                        if (shape.name.length === 0 || !data.addShape(shape)) {
+                            shape.returnToPool();
+                        }
+                        else {
+                            this._rawShapeDefinitions[shape.name] = rawShape;
+                        }
+                    }
+                }
+
                 if (DataParser.ARMATURE in rawData) {
-                    this._data = data;
                     this._parseArray(rawData);
 
                     const rawArmatures = rawData[DataParser.ARMATURE] as Array<any>;
@@ -2752,8 +2856,13 @@ namespace dragonBones {
                         data.stage = data.getArmature(data.armatureNames[0]);
                     }
 
-                    this._data = null as any;
                 }
+
+                for (let k in this._rawShapeDefinitions) {
+                    delete this._rawShapeDefinitions[k];
+                }
+
+                this._data = null as any;
 
                 if (DataParser.TEXTURE_ATLAS in rawData) {
                     this._rawTextureAtlases = rawData[DataParser.TEXTURE_ATLAS];
