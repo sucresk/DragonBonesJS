@@ -182,6 +182,20 @@ namespace dragonBones {
         Override,
     }
     /**
+     * - Heartbeat (tick) mode: real-time or fixed frequency.
+     * @version DragonBones 6.0
+     * @language en_US
+     */
+    /**
+     * - 心跳模式：实时或固定频率。
+     * @version DragonBones 6.0
+     * @language zh_CN
+     */
+    export const enum TickMode {
+        RealTime,
+        FixedFPS,
+    }
+    /**
      * - Animation fade out mode.
      * @version DragonBones 4.5
      * @language en_US
@@ -302,19 +316,102 @@ namespace dragonBones {
         public static yDown: boolean = true;
         public static debug: boolean = false;
         public static debugDraw: boolean = false;
+        /**
+         * @internal Backing store for BaseFactory.tickMode. The public
+         * switch is BaseFactory.tickMode (inherited by PixiFactory), so
+         * setting it on either class takes effect immediately.
+         */
+        public static tickMode: TickMode = TickMode.RealTime;
+        /**
+         * @internal Backing store for BaseFactory.fixedFPS: the fixed
+         * heartbeat interval in seconds (not a frame rate), 0.01667 by
+         * default, matching 6.0.2.
+         */
+        public static fixedFPS: number = 0.01667;
+        /**
+         * @internal Backing store for BaseFactory.fixedMaxSteps: the most
+         * fixed steps one advanceTime call may run. Whole steps beyond
+         * the cap are discarded (the sub-step remainder is kept), which
+         * prevents the spiral of death after a long frame.
+         */
+        public static fixedMaxSteps: number = 5;
 
         private readonly _clock: WorldClock = new WorldClock();
         private readonly _events: Array<EventObject> = [];
         private readonly _objects: Array<BaseObject> = [];
         private _eventManager: IEventDispatcher = null as any;
+        private _fixedAccumulator: number = 0.0;
+        private _systemTime: number = 0.0;
 
         public constructor(eventManager: IEventDispatcher) {
             this._eventManager = eventManager;
+            this._systemTime = Date.now() * 0.001;
 
             console.info(`DragonBones: ${DragonBones.VERSION}\nWebsite: http://www.loongbones.app/\nSource and Demo: https://github.com/DragonBones/`);
         }
 
         public advanceTime(passedTime: number): void {
+            const currentTime = Date.now() * 0.001;
+            const step = DragonBones.fixedFPS;
+
+            if (DragonBones.tickMode !== TickMode.FixedFPS || !(step > 0.0) || step === Infinity) {
+                // Real-time mode (default): exactly the pre-6.0 behavior,
+                // one clock advance per call with the elapsed time as given.
+                this._fixedAccumulator = 0.0;
+                this._systemTime = currentTime;
+                this._advanceTimeOnce(passedTime);
+                return;
+            }
+
+            // Fixed-frequency mode: accumulate the elapsed time and run
+            // whole fixed steps, keeping the sub-step remainder for the
+            // next call. The simulation therefore advances in identical
+            // steps whatever the render frame rate is. Events are
+            // dispatched after each step, in step order.
+            if (passedTime !== passedTime) { // NaN, same guard as WorldClock.
+                passedTime = 0.0;
+            }
+            else if (passedTime < 0.0) { // Automatically calculates the elapsed time, same as WorldClock.
+                passedTime = currentTime - this._systemTime;
+            }
+
+            this._systemTime = currentTime;
+
+            if (passedTime === Infinity) {
+                passedTime = step * DragonBones.fixedMaxSteps;
+            }
+
+            if (passedTime > 0.0) {
+                this._fixedAccumulator += passedTime;
+            }
+
+            let maxSteps = DragonBones.fixedMaxSteps;
+            if (!(maxSteps >= 1.0) || maxSteps === Infinity) {
+                maxSteps = 5;
+            }
+            else {
+                maxSteps = Math.floor(maxSteps);
+            }
+
+            let steps = 0;
+            while (steps < maxSteps && this._fixedAccumulator + 1e-9 >= step) {
+                this._fixedAccumulator -= step;
+                if (this._fixedAccumulator < 0.0) {
+                    this._fixedAccumulator = 0.0;
+                }
+
+                this._advanceTimeOnce(step);
+                steps++;
+            }
+
+            if (this._fixedAccumulator >= step) {
+                // Long frame: discard the whole steps that could not run
+                // instead of spiraling, keep only the remainder phase.
+                this._fixedAccumulator = this._fixedAccumulator % step;
+            }
+        }
+
+        private _advanceTimeOnce(passedTime: number): void {
             if (this._objects.length > 0) {
                 for (const object of this._objects) {
                     object.returnToPool();

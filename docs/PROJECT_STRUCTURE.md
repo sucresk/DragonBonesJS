@@ -179,7 +179,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    ✅ Transform 约束（`feat/transform-constraint`）→
    ✅ Physics 约束（含风扰动、重力，`feat/physics-constraint`）→
    ✅ Mask 方向与更新顺序（`feat/mask`）→
-   固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
+   ✅ 固定频率心跳（`feat/fixed-timestep`）→
+   `fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
 
@@ -442,9 +443,11 @@ Pixi 8.x 无需渲染代码，Transform 是纯核心计算；legacy runtime
   时间累加推进，所以骨架必须挂在 WorldClock 上驱动
   （`armature.clock = clock` 后 `clock.advanceTime(dt)`）；没有
   时钟时物理不运行（6.0.2 同样如此），手动
-  `armature.advanceTime(dt)` 不会推进物理。固定频率心跳模式还没
-  移植，渲染帧率变化时子步数随累加时间变化，平衡位置一致、
-  摆动相位会有细微差别；单帧时间间隔钳制在 0.25 秒内，切后台
+  `armature.advanceTime(dt)` 不会推进物理。固定频率心跳模式已
+  移植（见下文），开启后时钟按固定步长推进，物理摆动在不同
+  渲染帧率下一致；不开启时渲染帧率变化会让子步数随累加时间
+  变化，平衡位置一致、摆动相位有细微差别。单帧时间间隔钳制
+  在 0.25 秒内，切后台
   回来不会一次跑完积压的子步。
 - 求解顺序：同一根骨骼上 Physics 最后求解（在 Transform/IK/Path
   之后，6.0.2 的顺序）；子骨骼跟随物理偏移后的父骨骼。模拟
@@ -509,3 +512,49 @@ Pixi 8.x 无需渲染代码，Physics 是纯核心计算；legacy runtime
 缓存复用；遮罩字段原只解析图片和 Shape 显示，移植版所有
 显示类型都解析。二进制 `.dbbin` 暂不支持携带遮罩字段
 （6.0.2 同样未做），旧二进制照常播放。
+
+### 固定频率心跳（已移植）
+
+默认是实时模式，行为与移植前完全一致：每次 `advanceTime(dt)`
+按传入的流逝时间推进一次。开启固定频率模式后，流逝时间先进入
+累加器，再按固定步长整步推进、余数保留到下一帧，渲染帧率是
+30 / 60 / 120Hz 模拟步长都一致，动画时间、帧事件次数和
+Physics 摆动都不随渲染帧率漂移：
+
+```ts
+dragonBones.PixiFactory.tickMode = dragonBones.TickMode.FixedFPS;
+dragonBones.PixiFactory.fixedFPS = 1 / 60; // 每步时长（秒），不是帧率
+dragonBones.PixiFactory.fixedMaxSteps = 5; // 单帧最多跑几步
+```
+
+语义：
+
+- `tickMode` 默认 `TickMode.RealTime`；开关和步长可以设在
+  `BaseFactory` 或 `PixiFactory` 等子类上，立即生效，不必在
+  创建工厂之前设置（`TickMode` 是 const enum，JS 里直接赋
+  `1` 表示 FixedFPS、`0` 表示 RealTime）。
+- `fixedFPS` 名字沿用 6.0.2，实际是每步时长（秒），默认
+  `0.01667`；想要精确 60Hz 设为 `1 / 60`。非正数或非有限值
+  时回退到实时模式。
+- 累加器保留不足一步的余数，不丢时间；长帧（如切后台回来）
+  单次最多跑 `fixedMaxSteps` 步（默认 5 步，约 83ms），超出
+  的整步丢弃、只保留余数相位，防止追赶步数越滚越多的螺旋
+  死亡。代价是长卡顿后动画时间落后于墙钟，这是固定步长的
+  标准取舍，需要时调大 `fixedMaxSteps`。
+- 事件在每一步之后派发、按步序排列；一步都没跑的渲染帧不
+  推进动画也不派发事件。`WorldClock.timeScale` 仍在每步内
+  生效，实际模拟步长为 `fixedFPS * timeScale`。手动
+  `armature.advanceTime(dt)` 和直接驱动 `WorldClock` 不经过
+  累加器，只有经工厂时钟（`DragonBones.advanceTime`，含
+  Pixi 共享 Ticker 路径）才分步。
+- 这套固定步长累加器也是后续粒子系统的地基：粒子模拟对步长
+  敏感，编辑器与各 runtime 必须用统一的 fixed-step 累加器
+  推进，不能直接喂渲染帧 dt。
+
+与 6.0.2 原实现的差异：原实现没有累加器，Pixi 的 Ticker
+每帧无条件推进一个 `fixedFPS` 间隔，120Hz 屏幕上动画变两倍
+速、30Hz 变半速，且开关必须在创建工厂之前设置才有效；移植版
+改为核心累加器分步（Pixi 8.x 无需改代码，legacy runtime
+不改代码即可编译，开启后同样受益），开关随时可切换，切换回
+实时模式会清掉累加余数。同提交的 `fadeIn` 设置
+`resetToPose = false` 是另一个小修复，本次未顺带移植。
