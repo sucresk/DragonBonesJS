@@ -382,6 +382,14 @@ namespace dragonBones {
                                     break;
                                 }
 
+                                case TimelineType.PhysicsConstraintWeight: {
+                                    const timeline = BaseObject.borrowObject(PhysicsConstraintWeightTimelineState);
+                                    timeline.target = constraint;
+                                    timeline.init(this._armature, this, timelineData);
+                                    this._constraintTimelines.push(timeline);
+                                    break;
+                                }
+
                                 default:
                                     break;
                             }
@@ -409,6 +417,13 @@ namespace dragonBones {
                         }
                         else if (constraint instanceof TransformConstraint) {
                             const timeline = BaseObject.borrowObject(TransformConstraintWeightTimelineState);
+                            timeline.target = constraint;
+                            timeline.init(this._armature, this, null);
+                            this._constraintTimelines.push(timeline);
+                            this._poseTimelines.push(timeline);
+                        }
+                        else if (constraint instanceof PhysicsConstraint) {
+                            const timeline = BaseObject.borrowObject(PhysicsConstraintWeightTimelineState);
                             timeline.target = constraint;
                             timeline.init(this._armature, this, null);
                             this._constraintTimelines.push(timeline);

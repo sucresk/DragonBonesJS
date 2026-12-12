@@ -407,6 +407,519 @@ namespace dragonBones {
     }
 
     /**
+     * - Physics constraint from 6.0.2: a spring simulation on one bone.
+     *   Inertia from bone movement plus wind/gravity forces are integrated
+     *   at a fixed physics fps (substeps accumulated from clock time), and
+     *   the resulting offset is applied to the bone global transform.
+     *   Registered in the armature constraint list and solved last on its
+     *   bone (after Transform/IK/Path), matching the 6.0.2 update order.
+     *   One physics constraint per bone (6.0.2 semantics).
+     * @internal
+     */
+    export class PhysicsConstraint extends Constraint {
+        public static toString(): string {
+            return "[class dragonBones.PhysicsConstraint]";
+        }
+
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _inertia: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _strength: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _damping: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _mass: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _wind: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _windDisturbance: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _gravity: number;
+        /**
+         * - For timeline state.
+         * @internal
+         */
+        public _weight: number;
+        /**
+         * - Set to true to reset the simulation on the next update.
+         * @internal
+         */
+        public _reset: boolean;
+        /**
+         * @internal
+         */
+        public _sleeping: boolean = false;
+
+        private _massInverse: number = 0.0;
+        private _fpsTime: number = 0.0;
+        private _dump: number = 0.0;
+        private _remaining: number = 0.0;
+        private _lastTime: number = 0.0;
+        private _lastAppliedTime: number = -1.0;
+        private _xOffset: number = 0.0;
+        private _xVelocity: number = 0.0;
+        private _yOffset: number = 0.0;
+        private _yVelocity: number = 0.0;
+        private _rotateOffset: number = 0.0;
+        private _rotateVelocity: number = 0.0;
+        private _scaleOffset: number = 0.0;
+        private _scaleVelocity: number = 0.0;
+        private _lastReset: boolean = false;
+        private _bx: number = 0.0;
+        private _by: number = 0.0;
+        private _cx: number = 0.0;
+        private _cy: number = 0.0;
+        private _tx: number = 0.0;
+        private _ty: number = 0.0;
+        private _seed: number = 0;
+
+        protected _onClear(): void {
+            super._onClear();
+
+            this._constraintData = null as any;
+            this._inertia = 0.0;
+            this._strength = 0.0;
+            this._damping = 0.0;
+            this._mass = 0.0;
+            this._wind = 0.0;
+            this._windDisturbance = 0.0;
+            this._gravity = 0.0;
+            this._weight = 0.0;
+            this._reset = false;
+            this._sleeping = false;
+            this._massInverse = 0.0;
+            this._fpsTime = 0.0;
+            this._dump = 0.0;
+            this._remaining = 0.0;
+            this._lastTime = 0.0;
+            this._lastAppliedTime = -1.0;
+            this._xOffset = 0.0;
+            this._xVelocity = 0.0;
+            this._yOffset = 0.0;
+            this._yVelocity = 0.0;
+            this._rotateOffset = 0.0;
+            this._rotateVelocity = 0.0;
+            this._scaleOffset = 0.0;
+            this._scaleVelocity = 0.0;
+            this._lastReset = false;
+            this._bx = 0.0;
+            this._by = 0.0;
+            this._cx = 0.0;
+            this._cy = 0.0;
+            this._tx = 0.0;
+            this._ty = 0.0;
+            this._seed = 0;
+        }
+
+        public init(constraintData: ConstraintData, armature: Armature): void {
+            if (this._constraintData !== null) {
+                return;
+            }
+
+            this._constraintData = constraintData;
+            this._armature = armature;
+            this._target = this._armature.getBone(constraintData.target.name) as any;
+            this._root = this._target;
+            this._bone = this._target;
+
+            const physicsData = constraintData as PhysicsConstraintData;
+            this._inertia = physicsData.inertia;
+            this._strength = physicsData.strength;
+            this._damping = physicsData.damping;
+            this._mass = physicsData.mass;
+            this._wind = physicsData.wind;
+            this._windDisturbance = physicsData.windDisturbance;
+            this._gravity = physicsData.gravity;
+            this._weight = physicsData.weight;
+
+            // Guards the 6.0.2 original lacked: fps <= 0 made _fpsTime
+            // infinite/negative, mass <= 0 made _massInverse infinite and
+            // poisoned offsets with NaN, damping outside [0, 1] made the
+            // velocity multiplier negative or growing.
+            this._fpsTime = physicsData.fps > 0.0 ? 1.0 / physicsData.fps : 1.0 / 60.0;
+            this._massInverse = this._mass > 0.0 ? 1.0 / this._mass : 0.0;
+            this._dump = 1.0 - Math.min(Math.max(this._damping, 0.0), 1.0);
+            this._reset = true;
+            this._sleeping = false;
+            this._lastAppliedTime = -1.0;
+
+            // Deterministic wind disturbance: 6.0.2 used Math.random().
+            // A per-constraint LCG seeded from the constraint and bone
+            // names gives the same sequence on every run. (No Math.imul:
+            // the core lib target is ES5 for the legacy runtimes.)
+            let seed = 2166136261;
+            const seedText = constraintData.name + ":" + constraintData.target.name;
+            for (let i = 0, l = seedText.length; i < l; ++i) {
+                seed = ((seed ^ seedText.charCodeAt(i)) * 16777619) >>> 0;
+            }
+
+            this._seed = seed;
+
+            if (this._root !== null) {
+                this._root._hasConstraint = true;
+                this._root._physicsConstraint = this;
+            }
+        }
+
+        private _nextRandom(): number {
+            // Numerical Recipes LCG; the product stays below 2^53, so the
+            // >>> 0 reduction is exact.
+            this._seed = (this._seed * 1664525 + 1013904223) >>> 0;
+            return this._seed / 4294967296;
+        }
+
+        private _isNumberEqual(a: number, b: number, acc: number = 0.001): boolean {
+            return a + acc >= b && a - acc <= b;
+        }
+
+        /**
+         * - Reset the simulation state on the next update.
+         */
+        public reset(): void {
+            this._reset = true;
+            this._sleeping = false;
+        }
+
+        public update(): void {
+            const clock = this._armature.clock;
+            if (clock === null || this._root === null) {
+                // Physics integrates over clock time (6.0.2 semantics):
+                // the armature must be driven by a WorldClock.
+                return;
+            }
+
+            const bone = this._root;
+            const boneDirty = bone._transformDirty ||
+                (bone.parent !== null && bone.parent._childrenTransformDirty);
+            if (this._sleeping && !boneDirty && !this._reset) {
+                return;
+            }
+
+            if (!this._reset && clock.time === this._lastAppliedTime) {
+                return; // Already solved for this clock time.
+            }
+
+            // Fresh unconstrained global transform first: recompute if the
+            // bone moved, otherwise force it so last frame's physics
+            // offset is not applied on top of itself.
+            bone.updateByConstraint();
+            if (!boneDirty) {
+                bone.forceUpdateTransform();
+            }
+
+            const physicsData = this._constraintData as PhysicsConstraintData;
+            const hasX = physicsData.x > 0.0;
+            const hasY = physicsData.y > 0.0;
+            const hasRotate = physicsData.rotate > 0.0 || physicsData.shearX > 0.0;
+            const hasScaleX = physicsData.scaleX > 0.0;
+            const boneLength = bone._boneData.length;
+            const windDisturbance = this._windDisturbance !== 0.0 ?
+                (this._nextRandom() * 2.0 - 1.0) * this._windDisturbance : 0.0;
+
+            this._sleeping = true;
+            if (this._reset) {
+                this._resetState();
+                this._reset = false;
+                this._lastReset = true;
+                this._sleeping = false;
+            }
+            else {
+                // Clamp long frame gaps (tab switch, breakpoint): 6.0.2
+                // accumulated them all and ran unbounded substeps.
+                const delta = Math.min(Math.max(clock.time - this._lastTime, 0.0), 0.25);
+                this._remaining += delta;
+                this._lastTime = clock.time;
+                if (this._remaining > this._fpsTime * 120.0) {
+                    this._remaining = this._fpsTime * 120.0;
+                }
+
+                const bx = bone.global.x;
+                const by = bone.global.y;
+
+                if (this._lastReset) {
+                    this._lastReset = false;
+                    this._bx = bx;
+                    this._by = by;
+                    this._sleeping = false;
+                }
+                else {
+                    // Reference scale from the 6.0.2 gravity fix: wind and
+                    // gravity are authored against a 100-unit armature.
+                    const armatureScale = 100.0;
+                    const armatureYDown = DragonBones.yDown;
+                    let remaining = this._remaining;
+                    let damping = -1.0;
+                    const qx = physicsData.limit * delta;
+                    const qy = qx;
+
+                    if (hasX || hasY) {
+                        if (hasX) {
+                            const u = (this._bx - bx) * this._inertia;
+                            this._xOffset += u > qx ? qx : u < -qx ? -qx : u;
+                            this._bx = bx;
+                        }
+
+                        if (hasY) {
+                            const u = (this._by - by) * this._inertia;
+                            this._yOffset += u > qy ? qy : u < -qy ? -qy : u;
+                            this._by = by;
+                        }
+
+                        if (remaining >= this._fpsTime) {
+                            damping = this._dump;
+                            const w = (this._wind + windDisturbance) * armatureScale;
+                            const g = this._gravity * armatureScale;
+                            do {
+                                if (hasX) {
+                                    this._xVelocity += (w - this._xOffset * this._strength) * this._massInverse * this._fpsTime;
+                                    this._xOffset += this._xVelocity * this._fpsTime;
+                                    this._xVelocity *= damping;
+                                }
+
+                                if (hasY) {
+                                    this._yVelocity += (g - this._yOffset * this._strength) * this._massInverse * this._fpsTime;
+                                    this._yOffset += this._yVelocity * this._fpsTime;
+                                    this._yVelocity *= damping;
+                                }
+
+                                remaining -= this._fpsTime;
+                            } while (remaining >= this._fpsTime);
+                        }
+
+                        if (hasX) {
+                            let offsetX = this._xOffset * this._weight * physicsData.x;
+                            if (Math.abs(offsetX) > physicsData.limit) {
+                                offsetX = offsetX > 0.0 ? physicsData.limit : -physicsData.limit;
+                            }
+
+                            bone.global.x += offsetX;
+                            if (!this._isNumberEqual(offsetX, 0.0) || !this._isNumberEqual(this._xVelocity, 0.0)) {
+                                this._sleeping = false;
+                            }
+                        }
+
+                        if (hasY) {
+                            let offsetY = this._yOffset * this._weight * physicsData.y;
+                            if (Math.abs(offsetY) > physicsData.limit) {
+                                offsetY = offsetY > 0.0 ? physicsData.limit : -physicsData.limit;
+                            }
+
+                            bone.global.y += offsetY;
+                            if (!this._isNumberEqual(offsetY, 0.0) || !this._isNumberEqual(this._yVelocity, 0.0)) {
+                                this._sleeping = false;
+                            }
+                        }
+                    }
+
+                    if (hasRotate || hasScaleX) {
+                        const globalMatrix = bone.globalTransformMatrix;
+                        const ca = Math.atan2(globalMatrix.c, globalMatrix.a);
+                        let c = 0.0;
+                        let s = 0.0;
+                        let mr = 0.0;
+                        let dx = this._cx - bone.global.x;
+                        let dy = -this._cy + bone.global.y;
+                        if (dx > qx) {
+                            dx = qx;
+                        }
+                        else if (dx < -qx) {
+                            dx = -qx;
+                        }
+
+                        if (dy > qy) {
+                            dy = qy;
+                        }
+                        else if (dy < -qy) {
+                            dy = -qy;
+                        }
+
+                        if (hasRotate) {
+                            mr = (physicsData.rotate + physicsData.shearX) * this._weight;
+                            let r = Math.atan2(dy + this._ty, dx + this._tx) - ca - this._rotateOffset * mr;
+                            r = Transform.normalizeRadian(r);
+                            const inertiaRotateOffset = r * this._inertia;
+                            if (!this._isNumberEqual(inertiaRotateOffset, 0.0, 0.0001)) {
+                                this._sleeping = false;
+                            }
+
+                            this._rotateOffset += inertiaRotateOffset;
+                            r = this._rotateOffset * mr + ca;
+                            c = Math.cos(r);
+                            s = Math.sin(r);
+                            if (hasScaleX) {
+                                r = boneLength * bone.global.scaleX;
+                                if (r > 0.0) {
+                                    this._scaleOffset += (dx * c + dy * s) * this._inertia / r;
+                                }
+                            }
+                        }
+                        else {
+                            c = Math.cos(ca);
+                            s = Math.sin(ca);
+                            const r = boneLength * bone.global.scaleX;
+                            if (r > 0.0) {
+                                this._scaleOffset += (dx * c + dy * s) * this._inertia / r;
+                            }
+                        }
+
+                        remaining = this._remaining;
+                        if (remaining >= this._fpsTime) {
+                            if (damping === -1.0) {
+                                damping = this._dump;
+                            }
+
+                            const mass = this._massInverse * this._fpsTime;
+                            const strength = this._strength;
+                            const wind = this._wind + windDisturbance;
+                            const gravity = armatureYDown ? this._gravity : -this._gravity;
+                            const boneLen = boneLength / armatureScale;
+                            while (true) {
+                                remaining -= this._fpsTime;
+                                if (hasScaleX) {
+                                    this._scaleVelocity += (wind * c - gravity * s - this._scaleOffset * strength) * mass;
+                                    this._scaleOffset += this._scaleVelocity * this._fpsTime;
+                                    this._scaleVelocity *= damping;
+                                }
+
+                                if (hasRotate) {
+                                    this._rotateVelocity -= ((wind * s + gravity * c) * boneLen + this._rotateOffset * strength) * mass;
+                                    this._rotateOffset += this._rotateVelocity * this._fpsTime;
+                                    if (Math.abs(this._rotateOffset) > Transform.PI_D) {
+                                        this._rotateOffset = this._rotateOffset > 0.0 ? Transform.PI_D : -Transform.PI_D;
+                                    }
+
+                                    if (!this._isNumberEqual(this._rotateVelocity, 0.0, 0.0001)) {
+                                        this._sleeping = false;
+                                    }
+
+                                    this._rotateVelocity *= damping;
+                                    if (remaining < this._fpsTime) {
+                                        break;
+                                    }
+
+                                    const r = this._rotateOffset * mr + ca;
+                                    c = Math.cos(r);
+                                    s = Math.sin(r);
+                                }
+                                else if (remaining < this._fpsTime) {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    this._remaining = remaining;
+                    if (windDisturbance !== 0.0) {
+                        this._sleeping = false;
+                    }
+                }
+
+                this._cx = bone.global.x;
+                this._cy = bone.global.y;
+            }
+
+            const globalMatrix = bone.globalTransformMatrix;
+            if (hasRotate) {
+                let o = this._rotateOffset * this._weight;
+                let s = 0.0;
+                let c = 0.0;
+                let a = 0.0;
+                if (physicsData.shearX > 0.0) {
+                    let r = 0.0;
+                    if (physicsData.rotate > 0.0) {
+                        r = o * physicsData.rotate;
+                        s = Math.sin(r);
+                        c = Math.cos(r);
+                        a = globalMatrix.b;
+                        globalMatrix.b = c * a - s * globalMatrix.d;
+                        globalMatrix.d = s * a + c * globalMatrix.d;
+                    }
+
+                    r += o * physicsData.shearX;
+                    s = Math.sin(r);
+                    c = Math.cos(r);
+                    a = globalMatrix.a;
+                    globalMatrix.a = c * a - s * globalMatrix.c;
+                    globalMatrix.c = s * a + c * globalMatrix.c;
+                }
+                else {
+                    o *= physicsData.rotate;
+                    s = Math.sin(o);
+                    c = Math.cos(o);
+                    a = globalMatrix.a;
+                    globalMatrix.a = c * a - s * globalMatrix.c;
+                    globalMatrix.c = s * a + c * globalMatrix.c;
+                    a = globalMatrix.b;
+                    globalMatrix.b = c * a - s * globalMatrix.d;
+                    globalMatrix.d = s * a + c * globalMatrix.d;
+                }
+            }
+
+            if (hasScaleX) {
+                const s = 1.0 + this._scaleOffset * this._weight * physicsData.scaleX;
+                globalMatrix.a *= s;
+                globalMatrix.c *= s;
+            }
+
+            this._tx = boneLength * globalMatrix.a;
+            this._ty = boneLength * globalMatrix.c;
+            globalMatrix.tx = bone.global.x;
+            globalMatrix.ty = bone.global.y;
+
+            const oldRotation = bone.global.rotation;
+            const oldSkew = bone.global.skew;
+            bone.global.fromMatrix(globalMatrix);
+            if (!this._isNumberEqual(oldRotation, bone.global.rotation) ||
+                !this._isNumberEqual(oldSkew, bone.global.skew)) {
+                this._sleeping = false;
+            }
+
+            this._lastAppliedTime = clock.time;
+        }
+
+        private _resetState(): void {
+            this._remaining = 0.0;
+            this._lastTime = this._armature.clock !== null ? this._armature.clock.time : 0.0;
+            this._xOffset = 0.0;
+            this._xVelocity = 0.0;
+            this._yOffset = 0.0;
+            this._yVelocity = 0.0;
+            this._rotateOffset = 0.0;
+            this._rotateVelocity = 0.0;
+            this._scaleOffset = 0.0;
+            this._scaleVelocity = 0.0;
+        }
+
+        public invalidUpdate(): void {
+            this._sleeping = false;
+            if (this._root !== null) {
+                this._root.invalidUpdate();
+            }
+        }
+    }
+
+    /**
      * @internal
      */
     export class PathConstraint extends Constraint {

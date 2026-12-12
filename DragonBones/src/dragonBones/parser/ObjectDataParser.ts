@@ -383,6 +383,16 @@ namespace dragonBones {
                 }
             }
 
+            if (DataParser.PHYSICS_CONSTRAINT in rawData) {
+                const rawPhysicsConstraints = rawData[DataParser.PHYSICS_CONSTRAINT] as Array<any>;
+                for (const rawPhysicsConstraint of rawPhysicsConstraints) {
+                    const constraint = this._parsePhysicsConstraint(rawPhysicsConstraint);
+                    if (constraint) {
+                        armature.addConstraint(constraint);
+                    }
+                }
+            }
+
             armature.sortBones();
 
             if (DataParser.SLOT in rawData) {
@@ -613,6 +623,40 @@ namespace dragonBones {
             constraint.translateWeight = ObjectDataParser._getNumber(rawData, DataParser.TRANSLATE_WEIGHT, 0.0);
             constraint.local = ObjectDataParser._getBoolean(rawData, DataParser.LOCAL, false);
             constraint.relative = ObjectDataParser._getBoolean(rawData, DataParser.RELATIVE, false);
+
+            return constraint;
+        }
+
+        protected _parsePhysicsConstraint(rawData: any): ConstraintData | null {
+            const bone = this._armature.getBone(ObjectDataParser._getString(rawData, DataParser.BONE, ""));
+            if (bone === null) {
+                return null;
+            }
+
+            const constraint = BaseObject.borrowObject(PhysicsConstraintData);
+            constraint.type = ConstraintType.Physics;
+            constraint.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
+            // The constrained bone is its own target (6.0.2 semantics).
+            // root stays null so sortBones does not wait on itself.
+            constraint.target = bone;
+            constraint.bone = bone;
+            constraint.x = ObjectDataParser._getNumber(rawData, DataParser.X, 0.0);
+            constraint.y = ObjectDataParser._getNumber(rawData, DataParser.Y, 0.0);
+            constraint.rotate = ObjectDataParser._getNumber(rawData, DataParser.ROTATE, 0.0);
+            constraint.scaleX = ObjectDataParser._getNumber(rawData, DataParser.SCALE_X, 0.0);
+            constraint.shearX = ObjectDataParser._getNumber(rawData, DataParser.SHEAR_X, 0.0);
+            constraint.limit = ObjectDataParser._getNumber(rawData, DataParser.LIMIT, 0.0);
+            // 6.0.2 defaulted a missing fps to 1 (one physics step per
+            // second, effectively frozen); default to 60 instead.
+            constraint.fps = ObjectDataParser._getNumber(rawData, DataParser.FPS, 60.0);
+            constraint.inertia = ObjectDataParser._getNumber(rawData, DataParser.INERTIA, 0.0);
+            constraint.strength = ObjectDataParser._getNumber(rawData, DataParser.STRENGTH, 0.0);
+            constraint.damping = ObjectDataParser._getNumber(rawData, DataParser.DAMPING, 0.0);
+            constraint.mass = ObjectDataParser._getNumber(rawData, DataParser.MASS, 0.0);
+            constraint.wind = ObjectDataParser._getNumber(rawData, DataParser.WIND, 0.0);
+            constraint.windDisturbance = ObjectDataParser._getNumber(rawData, DataParser.WIND_DISTURBANCE, 0.0);
+            constraint.gravity = ObjectDataParser._getNumber(rawData, DataParser.GRAVITY, 0.0);
+            constraint.weight = ObjectDataParser._getNumber(rawData, DataParser.WEIGHT, 0.0);
 
             return constraint;
         }
@@ -1234,6 +1278,29 @@ namespace dragonBones {
                             rawTimeline, null, DataParser.WEIGHT, TimelineType.TransformConstraintWeight,
                             FrameValueType.Float, 3,
                             this._parseTransformConstraintWeightFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addConstraintTimeline(constraintName, timeline);
+                        }
+                    }
+                }
+            }
+
+            if (DataParser.PHYSICS_CONSTRAINT in rawData) {
+                const rawTimelines = rawData[DataParser.PHYSICS_CONSTRAINT] as Array<any>;
+                for (const rawTimeline of rawTimelines) {
+                    const constraintName = ObjectDataParser._getString(rawTimeline, DataParser.NAME, "");
+                    const constraint = this._armature.getConstraint(constraintName);
+                    if (constraint === null || constraint.type !== ConstraintType.Physics) {
+                        continue;
+                    }
+
+                    if (rawTimeline[DataParser.WEIGHT]) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.WEIGHT, TimelineType.PhysicsConstraintWeight,
+                            FrameValueType.Float, 1,
+                            this._parsePhysicsConstraintWeightFrame
                         );
 
                         if (timeline !== null) {
@@ -2216,6 +2283,16 @@ namespace dragonBones {
             this._frameFloatArray[frameFloatOffset] = rawValue.length > 0 ? rawValue[0] : 0.0;
             this._frameFloatArray[frameFloatOffset + 1] = rawValue.length > 1 ? rawValue[1] : 0.0;
             this._frameFloatArray[frameFloatOffset + 2] = rawValue.length > 2 ? rawValue[2] : 0.0;
+            return frameOffset;
+        }
+
+        protected _parsePhysicsConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number {
+            const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
+            const frameFloatOffset = this._frameFloatArray.length;
+            // [weight]; a bare number is also accepted.
+            const rawValue = (DataParser.VALUE in rawData ? rawData[DataParser.VALUE] : [0.0]) as any;
+            this._frameFloatArray.length += 1;
+            this._frameFloatArray[frameFloatOffset] = Array.isArray(rawValue) ? (rawValue.length > 0 ? rawValue[0] : 0.0) : rawValue;
             return frameOffset;
         }
 

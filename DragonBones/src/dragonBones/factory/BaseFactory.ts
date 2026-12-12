@@ -258,6 +258,17 @@ namespace dragonBones {
                         break;
                     }
 
+                    case ConstraintType.Physics: {
+                        const physicsConstraint = BaseObject.borrowObject(PhysicsConstraint);
+                        physicsConstraint.init(constraintData, armature);
+                        armature._addConstraint(physicsConstraint);
+                        // Solved last on its bone, after Transform/IK/Path,
+                        // matching the 6.0.2 update order.
+                        armature._constraints.splice(armature._constraints.indexOf(physicsConstraint), 1);
+                        armature._constraints.push(physicsConstraint);
+                        break;
+                    }
+
                     default:
                         const constraint = BaseObject.borrowObject(IKConstraint);
                         constraint.init(constraintData, armature);

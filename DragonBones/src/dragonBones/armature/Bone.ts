@@ -82,6 +82,10 @@ namespace dragonBones {
          * @internal
          */
         public _targetTransformConstraints: Array<TransformConstraint> | null;
+        /**
+         * @internal
+         */
+        public _physicsConstraint: PhysicsConstraint | null;
         protected _visible: boolean;
         protected _cachedFrameIndex: number;
         /**
@@ -109,6 +113,7 @@ namespace dragonBones {
             this._hasConstraint = false;
             this._transformConstraints = null;
             this._targetTransformConstraints = null;
+            this._physicsConstraint = null;
             this._visible = true;
             this._cachedFrameIndex = -1;
             this._boneData = null as any; //
@@ -353,6 +358,10 @@ namespace dragonBones {
                     constraint._dirty = true;
                 }
             }
+
+            if (this._physicsConstraint !== null) {
+                this._physicsConstraint._sleeping = false;
+            }
         }
         /**
          * @internal
@@ -537,6 +546,9 @@ namespace dragonBones {
          */
         public invalidUpdate(): void {
             this._transformDirty = true;
+            if (this._physicsConstraint !== null) {
+                this._physicsConstraint._sleeping = false;
+            }
         }
         /**
          * - Check whether the bone contains a specific bone.
