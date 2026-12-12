@@ -459,6 +459,17 @@ namespace dragonBones {
             return skin.getDisplay(slotName, meshName) as MeshDisplayData | null;
         }
         /**
+         * @private
+         */
+        public getDisplay(skinName: string, slotName: string, displayName: string): DisplayData | null {
+            const skin = this.getSkin(skinName);
+            if (skin === null) {
+                return null;
+            }
+
+            return skin.getDisplay(slotName, displayName);
+        }
+        /**
          * - Get a specific animation data.
          * @param animationName - The animation animationName.
          * @version DragonBones 3.0

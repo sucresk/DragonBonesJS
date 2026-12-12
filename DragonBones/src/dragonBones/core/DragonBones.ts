@@ -76,7 +76,8 @@ namespace dragonBones {
         Armature = 1,
         Mesh = 2,
         BoundingBox = 3,
-        Path = 4
+        Path = 4,
+        Shape = 5
     }
     /**
      * - Bounding box type.
@@ -151,6 +152,7 @@ namespace dragonBones {
         SlotDeform = 22,
         SlotZIndex = 23,
         SlotAlpha = 24,
+        SlotShape = 25,
 
         IKConstraint = 30,
 

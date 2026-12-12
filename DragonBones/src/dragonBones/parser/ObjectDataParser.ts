@@ -100,6 +100,7 @@ namespace dragonBones {
         protected _slot: SlotData = null as any; //
         protected _skin: SkinData = null as any; //
         protected _mesh: MeshDisplayData = null as any; //
+        protected _shape: ShapeDisplayData = null as any; //
         protected _animation: AnimationData = null as any; //
         protected _timeline: TimelineData = null as any; //
         protected _rawTextureAtlases: Array<any> | null = null;
@@ -753,6 +754,15 @@ namespace dragonBones {
                     this._parsePath(rawData, pathDisplay);
                     break;
                 }
+
+                case DisplayType.Shape: {
+                    const shapeDisplay = display = BaseObject.borrowObject(ShapeDisplayData);
+                    shapeDisplay.geometry.inheritDeform = ObjectDataParser._getBoolean(rawData, DataParser.INHERIT_DEFORM, true);
+                    shapeDisplay.name = name;
+                    shapeDisplay.path = path.length > 0 ? path : name;
+                    shapeDisplay.shape = this._parseShape(rawData, shapeDisplay);
+                    break;
+                }
             }
 
             if (display !== null && DataParser.TRANSFORM in rawData) {
@@ -764,6 +774,42 @@ namespace dragonBones {
 
         protected _parsePath(rawData: any, display: PathDisplayData) {
             this._parseGeometry(rawData, display.geometry);
+        }
+
+        protected _parseShape(rawData: any, shapeDisplay: ShapeDisplayData): ShapeData | null {
+            const shape = BaseObject.borrowObject(ShapeData);
+
+            if (DataParser.SHAPE in rawData) {
+                const scale = this._armature.scale;
+                const rawShape = rawData[DataParser.SHAPE];
+                const rawVertices = rawShape[DataParser.VERTICES] as Array<number>;
+
+                for (let i = 0, l = rawVertices.length; i < l; ++i) {
+                    shape.vertices.push(rawVertices[i] * scale);
+                }
+
+                if (rawShape.paths) {
+                    for (const rawPath of rawShape.paths) {
+                        shape.paths.push(rawPath);
+                    }
+                }
+
+                // Vertices live inside the shape object, weights and poses on the display.
+                this._parseGeometry(rawShape, shapeDisplay.geometry, rawData);
+
+                if (DataParser.WEIGHTS in rawData) { // Cache pose data.
+                    const rawSlotPose = rawData[DataParser.SLOT_POSE] as Array<number>;
+                    const rawBonePoses = rawData[DataParser.BONE_POSE] as Array<number>;
+                    const shapeName = this._skin.name + "_" + this._slot.name + "_" + shapeDisplay.name;
+                    this._weightSlotPose[shapeName] = rawSlotPose;
+                    this._weightBonePoses[shapeName] = rawBonePoses;
+                }
+            }
+            else {
+                console.warn("Data error.\n Please reexport DragonBones Data to fixed the bug.");
+            }
+
+            return shape;
         }
 
         protected _parsePivot(rawData: any, display: ImageDisplayData): void {
@@ -958,6 +1004,40 @@ namespace dragonBones {
 
                     this._slot = null as any; //
                     this._mesh = null as any; //
+                }
+            }
+
+            if (DataParser.SHAPE in rawData) {
+                const rawTimelines = rawData[DataParser.SHAPE] as Array<any>;
+                for (const rawTimeline of rawTimelines) {
+                    let skinName = ObjectDataParser._getString(rawTimeline, DataParser.SKIN, DataParser.DEFAULT_NAME);
+                    const slotName = ObjectDataParser._getString(rawTimeline, DataParser.SLOT, "");
+                    const displayName = ObjectDataParser._getString(rawTimeline, DataParser.NAME, "");
+
+                    if (skinName.length === 0) { //
+                        skinName = DataParser.DEFAULT_NAME;
+                    }
+
+                    this._slot = this._armature.getSlot(slotName) as any;
+                    this._shape = this._armature.getDisplay(skinName, slotName, displayName) as any;
+                    if (this._slot === null || this._shape === null || this._shape.type !== DisplayType.Shape) {
+                        this._slot = null as any; //
+                        this._shape = null as any; //
+                        continue;
+                    }
+
+                    const timeline = this._parseTimeline(
+                        rawTimeline, null, DataParser.FRAME, TimelineType.SlotShape,
+                        FrameValueType.Float, 0,
+                        this._parseSlotShapeFrame
+                    );
+
+                    if (timeline !== null) {
+                        this._animation.addSlotTimeline(slotName, timeline);
+                    }
+
+                    this._slot = null as any; //
+                    this._shape = null as any; //
                 }
             }
 
@@ -1812,13 +1892,21 @@ namespace dragonBones {
         }
 
         protected _parseSlotDeformFrame(rawData: any, frameStart: number, frameCount: number): number {
+            return this._parseSkinnedDeformFrame(rawData, frameStart, frameCount, this._mesh);
+        }
+
+        protected _parseSlotShapeFrame(rawData: any, frameStart: number, frameCount: number): number {
+            return this._parseSkinnedDeformFrame(rawData, frameStart, frameCount, this._shape);
+        }
+
+        protected _parseSkinnedDeformFrame(rawData: any, frameStart: number, frameCount: number, skinnedDisplayData: SkinnedDisplayData): number {
             const frameFloatOffset = this._frameFloatArray.length;
             const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
             const rawVertices = DataParser.VERTICES in rawData ? rawData[DataParser.VERTICES] as Array<number> : null;
             const offset = ObjectDataParser._getNumber(rawData, DataParser.OFFSET, 0); // uint
-            const vertexCount = this._intArray[this._mesh.geometry.offset + BinaryOffset.GeometryVertexCount];
-            const meshName = this._mesh.parent.name + "_" + this._slot.name + "_" + this._mesh.name;
-            const weight = this._mesh.geometry.weight;
+            const vertexCount = this._intArray[skinnedDisplayData.geometry.offset + BinaryOffset.GeometryVertexCount];
+            const meshName = skinnedDisplayData.parent.name + "_" + this._slot.name + "_" + skinnedDisplayData.name;
+            const weight = skinnedDisplayData.geometry.weight;
 
             let x = 0.0;
             let y = 0.0;
@@ -1886,7 +1974,7 @@ namespace dragonBones {
             if (frameStart === 0) {
                 const frameIntOffset = this._frameIntArray.length;
                 this._frameIntArray.length += 1 + 1 + 1 + 1 + 1;
-                this._frameIntArray[frameIntOffset + BinaryOffset.DeformVertexOffset] = this._mesh.geometry.offset;
+                this._frameIntArray[frameIntOffset + BinaryOffset.DeformVertexOffset] = skinnedDisplayData.geometry.offset;
                 this._frameIntArray[frameIntOffset + BinaryOffset.DeformCount] = this._frameFloatArray.length - frameFloatOffset;
                 this._frameIntArray[frameIntOffset + BinaryOffset.DeformValueCount] = this._frameFloatArray.length - frameFloatOffset;
                 this._frameIntArray[frameIntOffset + BinaryOffset.DeformValueOffset] = 0;
@@ -2086,7 +2174,7 @@ namespace dragonBones {
             color.blueOffset = ObjectDataParser._getNumber(rawData, DataParser.BLUE_OFFSET, 0);
         }
 
-        protected _parseGeometry(rawData: any, geometry: GeometryData): void {
+        protected _parseGeometry(rawData: any, geometry: GeometryData, riggingData: any = rawData): void {
             const rawVertices = rawData[DataParser.VERTICES] as Array<number>;
             const vertexCount = Math.floor(rawVertices.length / 2); // uint
             let triangleCount = 0;
@@ -2127,8 +2215,8 @@ namespace dragonBones {
                 }
             }
 
-            if (DataParser.WEIGHTS in rawData) {
-                const rawWeights = rawData[DataParser.WEIGHTS] as Array<number>;
+            if (DataParser.WEIGHTS in riggingData) {
+                const rawWeights = riggingData[DataParser.WEIGHTS] as Array<number>;
                 const weightCount = Math.floor(rawWeights.length - vertexCount) / 2; // uint
                 const weightOffset = this._intArray.length;
                 const floatOffset = this._floatArray.length;
@@ -2141,9 +2229,9 @@ namespace dragonBones {
                 this._intArray.length += 1 + 1 + weightBoneCount + vertexCount + weightCount;
                 this._intArray[weightOffset + BinaryOffset.WeigthFloatOffset] = floatOffset;
 
-                if (DataParser.BONE_POSE in rawData) {
-                    const rawSlotPose = rawData[DataParser.SLOT_POSE] as Array<number>;
-                    const rawBonePoses = rawData[DataParser.BONE_POSE] as Array<number>;
+                if (DataParser.BONE_POSE in riggingData) {
+                    const rawSlotPose = riggingData[DataParser.SLOT_POSE] as Array<number>;
+                    const rawBonePoses = riggingData[DataParser.BONE_POSE] as Array<number>;
                     const weightBoneIndices = new Array<number>();
 
                     weightBoneCount = Math.floor(rawBonePoses.length / 7); // uint
@@ -2188,7 +2276,7 @@ namespace dragonBones {
                     }
                 }
                 else {
-                    const rawBones = rawData[DataParser.BONES] as Array<number>;
+                    const rawBones = riggingData[DataParser.BONES] as Array<number>;
                     weightBoneCount = rawBones.length;
 
                     for (let i = 0; i < weightBoneCount; i++) {
@@ -2221,6 +2309,9 @@ namespace dragonBones {
                 }
 
                 geometry.weight = weight;
+            }
+            else {
+                geometry.weight = null;
             }
         }
 

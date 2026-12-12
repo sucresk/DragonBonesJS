@@ -173,8 +173,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    需要能完整 push 的通道（本地 git push），不要用只支持新增/修改的 snapshot 推送硬做。
 4. **阶段四（进行中）**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
    每个功能一个 PR、带验证：
-   ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→ Shape 显示与动画 →
-   Path 约束与动画 → Transform 约束 → Physics 约束（含风扰动、重力）→
+   ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→
+   ✅ Shape 显示与动画（`feat/shape-display`）→ Path 约束与动画 → Transform 约束 → Physics 约束（含风扰动、重力）→
    Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
@@ -205,3 +205,55 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    legacy 引擎不逐个适配——这正是 6.0.2 删掉其他引擎的原因，也是冻结策略的依据。
    移植涉及核心 API 变更时，legacy runtime 若编译不过，按维护策略停留在最后可编译版本，
    不阻塞移植。
+
+### Shape 显示与动画（已移植）
+
+6.0 数据的插槽显示可以是 `type: "shape"` 的矢量形状，不依赖贴图。
+形状由贝塞尔点和路径组成：每个贝塞尔点占 6 个数
+`[c0.x, c0.y, p.x, p.y, c1.x, c1.y]`（锚点前的控制点、锚点、锚点后的控制点），
+`paths` 按索引引用贝塞尔点，每条路径带自己的填充与描边样式：
+
+```json
+"display": [{
+  "name": "shape1", "type": "shape",
+  "shape": {
+    "vertices": [-10, 0, 0, 0, 10, 0, 10, 20, 20, 20, 30, 20],
+    "paths": [{
+      "indexes": [0, 1, 0],
+      "style": {
+        "fill": { "color": 16711680, "opacity": 0.5 },
+        "stroke": { "color": 65280, "opacity": 1, "width": 2 }
+      }
+    }]
+  }
+}]
+```
+
+动画里加 `shape` 时间轴即可驱动形状顶点形变（与 mesh 的 FFD 同构，
+帧的 `vertices` 是相对基础顶点的偏移，支持 `offset` 稀疏写法）：
+
+```json
+"shape": [{
+  "name": "shape1", "slot": "s",
+  "frame": [
+    { "duration": 12, "tweenEasing": 0, "vertices": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { "duration": 12, "vertices": [0, 0, 0, 0, 0, 0, 0, 0, 10, 5, 0, 0] }
+  ]
+}]
+```
+
+Shape 支持 skinned（显示上带 `weights`/`slotPose`/`bonePose`，权重按
+贝塞尔点展开后的每个顶点计算，和 mesh 的 rigging 一致），此时顶点在
+骨架空间解析、显示对象变换为单位变换；不带权重时形状跟随插槽变换。
+
+适配决策：核心 `Slot._updateShape` 是带默认空实现的可选钩子，不是
+6.0.2 的抽象方法，`Slot.init` 的 `shapeDisplay` 参数可选——legacy
+runtime 不用改代码、照常编译，只是不绘制 Shape；只有 Pixi 8.x 的
+`PixiSlot` 覆盖 `_updateShape`，用 `PIXI.Graphics` 的
+`moveTo`/`bezierCurveTo`/`fill`/`stroke` 绘制。Mask 未随本次移植
+（6.0.2 的 `_updateMask` 与 `mask`/`maskUp`/`maskRange` 字段未引入，
+Shape 不依赖它）。与 6.0.2 原实现的差异：修复了非 skinned 时形状
+顶点被解析器和 Pixi 各缩放一次的双重缩放；pose 时间轴按几何
+offset 判断且 Shape 与 Deform 互斥（原实现用未赋值的
+`ShapeData.offset` 判断、还会同时建 Deform pose 时间轴）。
+二进制 `.dbbin` 暂不支持携带 Shape 数据，旧二进制照常播放。

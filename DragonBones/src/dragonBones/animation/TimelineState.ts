@@ -957,6 +957,14 @@ namespace dragonBones {
     /**
      * @internal
      */
+    export class ShapeTimelineState extends DeformTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.ShapeTimelineState]";
+        }
+    }
+    /**
+     * @internal
+     */
     export class IKConstraintTimelineState extends DoubleValueTimelineState {
         public static toString(): string {
             return "[class dragonBones.IKConstraintTimelineState]";
