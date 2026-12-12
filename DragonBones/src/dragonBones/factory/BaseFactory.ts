@@ -50,6 +50,76 @@ namespace dragonBones {
          * @private
          */
         public autoSearch: boolean = false;
+        /**
+         * - The heartbeat mode: real-time (default) or fixed frequency.
+         * In fixed frequency mode, advanceTime accumulates the elapsed
+         * time and runs whole fixed steps of fixedFPS seconds, keeping
+         * the remainder, so the simulation step is identical whatever
+         * the render frame rate is. Can be set on BaseFactory or on a
+         * subclass such as PixiFactory, and takes effect immediately.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 心跳模式：实时（默认）或固定频率。固定频率模式下
+         * advanceTime 会累加流逝时间、按 fixedFPS 秒的固定步长整步
+         * 推进并保留余数，渲染帧率不同模拟步长也一致。可以在
+         * BaseFactory 或 PixiFactory 等子类上设置，立即生效。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public static get tickMode(): TickMode {
+            return DragonBones.tickMode;
+        }
+        public static set tickMode(value: TickMode) {
+            DragonBones.tickMode = value;
+        }
+        /**
+         * - Fixed frequency heartbeat interval, in seconds.
+         * Despite the name this is a step duration, not a frame rate:
+         * the default 0.01667 means one step every 0.01667 seconds
+         * (about 60 steps per second, matching 6.0.2). Set it to
+         * 1 / 60 for an exact 60 Hz step. Values that are not positive
+         * finite numbers fall back to real-time mode.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 固定频率心跳的步长，单位秒。名字虽叫 fixedFPS，实际是
+         * 每步时长而不是帧率：默认 0.01667 秒一步（约 60 步/秒，
+         * 与 6.0.2 一致），想要精确 60Hz 可设为 1 / 60。非正数或
+         * 非有限值时回退到实时模式。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public static get fixedFPS(): number {
+            return DragonBones.fixedFPS;
+        }
+        public static set fixedFPS(value: number) {
+            DragonBones.fixedFPS = value;
+        }
+        /**
+         * - The most fixed steps one advanceTime call may run in fixed
+         * frequency mode (default 5). Whole steps beyond the cap are
+         * discarded after a long frame, keeping only the sub-step
+         * remainder, so a hitch cannot spiral into ever more catch-up
+         * steps. Invalid values fall back to 5.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 固定频率模式下单次 advanceTime 最多跑的步数（默认 5）。
+         * 长帧后超出上限的整步会被丢弃、只保留不足一步的余数，
+         * 避免卡顿后追赶步数越滚越多（螺旋死亡）。无效值回退到 5。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public static get fixedMaxSteps(): number {
+            return DragonBones.fixedMaxSteps;
+        }
+        public static set fixedMaxSteps(value: number) {
+            DragonBones.fixedMaxSteps = value;
+        }
 
         protected readonly _dragonBonesDataMap: Map<DragonBonesData> = {};
         protected readonly _textureAtlasDataMap: Map<Array<TextureAtlasData>> = {};
