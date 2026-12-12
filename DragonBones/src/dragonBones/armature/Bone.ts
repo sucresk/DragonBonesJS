@@ -440,6 +440,13 @@ namespace dragonBones {
             this._localDirty = true;
         }
         /**
+         * - Forces the bone global transform matrix to be recomputed now.
+         * @internal
+         */
+        public forceUpdateTransform(): void {
+            this._updateGlobalTransformMatrix(true);
+        }
+        /**
          * @internal
          */
         public updateByConstraint(): void {

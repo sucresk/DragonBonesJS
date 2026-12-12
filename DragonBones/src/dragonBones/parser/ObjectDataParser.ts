@@ -101,6 +101,7 @@ namespace dragonBones {
         protected _skin: SkinData = null as any; //
         protected _mesh: MeshDisplayData = null as any; //
         protected _shape: ShapeDisplayData = null as any; //
+        protected _path: PathDisplayData = null as any; //
         protected _animation: AnimationData = null as any; //
         protected _timeline: TimelineData = null as any; //
         protected _rawTextureAtlases: Array<any> | null = null;
@@ -397,6 +398,11 @@ namespace dragonBones {
                         armature.addConstraint(constraint);
                     }
                 }
+
+                // Path constraints were not known at the first sortBones()
+                // call (they need slots and skins), sort again so constrained
+                // bones are solved after the bones defining the path.
+                armature.sortBones();
             }
 
             for (let i = 0, l = this._cacheRawMeshes.length; i < l; ++i) { // Link mesh.
@@ -574,8 +580,16 @@ namespace dragonBones {
             constraint.position = ObjectDataParser._getNumber(rawData, DataParser.POSITION, 0);
             constraint.spacing = ObjectDataParser._getNumber(rawData, DataParser.SPACING, 0);
             constraint.rotateOffset = ObjectDataParser._getNumber(rawData, DataParser.ROTATE_OFFSET, 0);
-            constraint.rotateMix = ObjectDataParser._getNumber(rawData, DataParser.ROTATE_MIX, 1);
-            constraint.translateMix = ObjectDataParser._getNumber(rawData, DataParser.TRANSLATE_MIX, 1);
+            // 6.0 data uses rotateWeight/xWeight/yWeight, older data uses
+            // rotateMix/translateMix. Accept both, keep aliases in sync.
+            constraint.rotateWeight = ObjectDataParser._getNumber(rawData, DataParser.ROTATE_WEIGHT,
+                ObjectDataParser._getNumber(rawData, DataParser.ROTATE_MIX, 1));
+            constraint.xWeight = ObjectDataParser._getNumber(rawData, DataParser.X_WEIGHT,
+                ObjectDataParser._getNumber(rawData, DataParser.TRANSLATE_MIX, 1));
+            constraint.yWeight = ObjectDataParser._getNumber(rawData, DataParser.Y_WEIGHT,
+                ObjectDataParser._getNumber(rawData, DataParser.TRANSLATE_MIX, 1));
+            constraint.rotateMix = constraint.rotateWeight;
+            constraint.translateMix = constraint.xWeight;
             //
             for (var boneName of bones) {
                 const bone = this._armature.getBone(boneName);
@@ -739,7 +753,7 @@ namespace dragonBones {
                 }
 
                 case DisplayType.Path: {
-                    const rawCurveLengths = rawData[DataParser.LENGTHS] as Array<number>;
+                    const rawCurveLengths = (rawData[DataParser.LENGTHS] || []) as Array<number>;
                     const pathDisplay = display = BaseObject.borrowObject(PathDisplayData);
                     pathDisplay.closed = ObjectDataParser._getBoolean(rawData, DataParser.CLOSED, false);
                     pathDisplay.constantSpeed = ObjectDataParser._getBoolean(rawData, DataParser.CONSTANT_SPEED, false);
@@ -774,6 +788,14 @@ namespace dragonBones {
 
         protected _parsePath(rawData: any, display: PathDisplayData) {
             this._parseGeometry(rawData, display.geometry);
+
+            if (DataParser.WEIGHTS in rawData) { // Cache pose data for bone-bound path deform frames.
+                const rawSlotPose = rawData[DataParser.SLOT_POSE] as Array<number>;
+                const rawBonePoses = rawData[DataParser.BONE_POSE] as Array<number>;
+                const pathName = this._skin.name + "_" + this._slot.name + "_" + display.name;
+                this._weightSlotPose[pathName] = rawSlotPose;
+                this._weightBonePoses[pathName] = rawBonePoses;
+            }
         }
 
         protected _parseShape(rawData: any, shapeDisplay: ShapeDisplayData): ShapeData | null {
@@ -1020,20 +1042,39 @@ namespace dragonBones {
 
                     this._slot = this._armature.getSlot(slotName) as any;
                     this._shape = this._armature.getDisplay(skinName, slotName, displayName) as any;
-                    if (this._slot === null || this._shape === null || this._shape.type !== DisplayType.Shape) {
+                    if (this._slot === null || this._shape === null) {
                         this._slot = null as any; //
                         this._shape = null as any; //
                         continue;
                     }
 
-                    const timeline = this._parseTimeline(
-                        rawTimeline, null, DataParser.FRAME, TimelineType.SlotShape,
-                        FrameValueType.Float, 0,
-                        this._parseSlotShapeFrame
-                    );
+                    if (this._shape.type === DisplayType.Shape) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.FRAME, TimelineType.SlotShape,
+                            FrameValueType.Float, 0,
+                            this._parseSlotShapeFrame
+                        );
 
-                    if (timeline !== null) {
-                        this._animation.addSlotTimeline(slotName, timeline);
+                        if (timeline !== null) {
+                            this._animation.addSlotTimeline(slotName, timeline);
+                        }
+                    }
+                    else if (this._shape.type === DisplayType.Path) {
+                        // Path deform animation lives in the same "shape"
+                        // timeline section in 6.0 data (skipped by the Shape
+                        // port, completed here).
+                        this._path = this._shape as any as PathDisplayData;
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.FRAME, TimelineType.SlotPath,
+                            FrameValueType.Float, 0,
+                            this._parseSlotPathFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addSlotTimeline(slotName, timeline);
+                        }
+
+                        this._path = null as any; //
                     }
 
                     this._slot = null as any; //
@@ -1058,6 +1099,53 @@ namespace dragonBones {
 
                     if (timeline !== null) {
                         this._animation.addConstraintTimeline(constraintName, timeline);
+                    }
+                }
+            }
+
+            if (DataParser.PATH_CONSTRAINT in rawData) {
+                const rawTimelines = rawData[DataParser.PATH_CONSTRAINT] as Array<any>;
+                for (const rawTimeline of rawTimelines) {
+                    const constraintName = ObjectDataParser._getString(rawTimeline, DataParser.NAME, "");
+                    const constraint = this._armature.getConstraint(constraintName);
+                    if (constraint === null) {
+                        continue;
+                    }
+
+                    if (rawTimeline[DataParser.POSITION]) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.POSITION, TimelineType.PathConstraintPosition,
+                            FrameValueType.Float, 1,
+                            this._parsePathConstraintPositionFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addConstraintTimeline(constraintName, timeline);
+                        }
+                    }
+
+                    if (rawTimeline[DataParser.SPACING]) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.SPACING, TimelineType.PathConstraintSpacing,
+                            FrameValueType.Float, 1,
+                            this._parsePathConstraintSpacingFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addConstraintTimeline(constraintName, timeline);
+                        }
+                    }
+
+                    if (rawTimeline[DataParser.WEIGHT]) {
+                        const timeline = this._parseTimeline(
+                            rawTimeline, null, DataParser.WEIGHT, TimelineType.PathConstraintWeight,
+                            FrameValueType.Float, 3,
+                            this._parsePathConstraintWeightFrame
+                        );
+
+                        if (timeline !== null) {
+                            this._animation.addConstraintTimeline(constraintName, timeline);
+                        }
                     }
                 }
             }
@@ -1899,6 +1987,10 @@ namespace dragonBones {
             return this._parseSkinnedDeformFrame(rawData, frameStart, frameCount, this._shape);
         }
 
+        protected _parseSlotPathFrame(rawData: any, frameStart: number, frameCount: number): number {
+            return this._parseSkinnedDeformFrame(rawData, frameStart, frameCount, this._path);
+        }
+
         protected _parseSkinnedDeformFrame(rawData: any, frameStart: number, frameCount: number, skinnedDisplayData: SkinnedDisplayData): number {
             const frameFloatOffset = this._frameFloatArray.length;
             const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
@@ -1992,6 +2084,33 @@ namespace dragonBones {
             this._frameIntArray[frameIntOffset++] = ObjectDataParser._getBoolean(rawData, DataParser.BEND_POSITIVE, true) ? 1 : 0;
             this._frameIntArray[frameIntOffset++] = Math.round(ObjectDataParser._getNumber(rawData, DataParser.WEIGHT, 1.0) * 100.0);
 
+            return frameOffset;
+        }
+
+        protected _parsePathConstraintPositionFrame(rawData: any, frameStart: number, frameCount: number): number {
+            const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
+            const frameFloatOffset = this._frameFloatArray.length;
+            this._frameFloatArray.length += 1;
+            this._frameFloatArray[frameFloatOffset] = ObjectDataParser._getNumber(rawData, DataParser.VALUE, 0.0);
+            return frameOffset;
+        }
+
+        protected _parsePathConstraintSpacingFrame(rawData: any, frameStart: number, frameCount: number): number {
+            const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
+            const frameFloatOffset = this._frameFloatArray.length;
+            this._frameFloatArray.length += 1;
+            this._frameFloatArray[frameFloatOffset] = ObjectDataParser._getNumber(rawData, DataParser.VALUE, 0.0);
+            return frameOffset;
+        }
+
+        protected _parsePathConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number {
+            const frameOffset = this._parseTweenFrame(rawData, frameStart, frameCount);
+            const frameFloatOffset = this._frameFloatArray.length;
+            const rawValue = (DataParser.VALUE in rawData ? rawData[DataParser.VALUE] : [1.0, 1.0, 1.0]) as Array<number>;
+            this._frameFloatArray.length += 3;
+            this._frameFloatArray[frameFloatOffset] = rawValue.length > 0 ? rawValue[0] : 1.0;
+            this._frameFloatArray[frameFloatOffset + 1] = rawValue.length > 1 ? rawValue[1] : 1.0;
+            this._frameFloatArray[frameFloatOffset + 2] = rawValue.length > 2 ? rawValue[2] : 1.0;
             return frameOffset;
         }
 

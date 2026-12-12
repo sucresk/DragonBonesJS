@@ -231,11 +231,26 @@ namespace dragonBones {
             const sortHelper = this.sortedBones.concat();
             let index = 0;
             let count = 0;
+            let idleRounds = 0;
             this.sortedBones.length = 0;
             while (count < total) {
                 const bone = sortHelper[index++];
                 if (index >= total) {
                     index = 0;
+                    idleRounds++;
+                    if (idleRounds > total) {
+                        // Cyclic constraint dependencies: keep the remaining
+                        // bones in their original order instead of looping
+                        // forever (the original sort had no such guard).
+                        for (const rest of sortHelper) {
+                            if (this.sortedBones.indexOf(rest) < 0) {
+                                this.sortedBones.push(rest);
+                                count++;
+                            }
+                        }
+
+                        break;
+                    }
                 }
 
                 if (this.sortedBones.indexOf(bone) >= 0) {
@@ -249,6 +264,33 @@ namespace dragonBones {
                         flag = true;
                         break;
                     }
+
+                    // A path constraint bone must be solved after the bones
+                    // that define the path itself: the path slot parent for an
+                    // unskinned path, or every rigging bone for a skinned
+                    // (bone-bound) path. Ported from 6.0.2.
+                    if (constraint instanceof PathConstraintData && constraint.bones.indexOf(bone) >= 0) {
+                        const weight = constraint.pathDisplayData.geometry.weight;
+                        if (weight === null) {
+                            const parentBone = constraint.pathSlot.parent;
+                            if (parentBone !== bone && this.sortedBones.indexOf(parentBone) < 0) {
+                                flag = true;
+                                break;
+                            }
+                        }
+                        else {
+                            for (const weightBone of weight.bones) {
+                                if (weightBone !== bone && this.sortedBones.indexOf(weightBone) < 0) {
+                                    flag = true;
+                                    break;
+                                }
+                            }
+
+                            if (flag) {
+                                break;
+                            }
+                        }
+                    }
                 }
 
                 if (flag) {
@@ -261,6 +303,7 @@ namespace dragonBones {
 
                 this.sortedBones.push(bone);
                 count++;
+                idleRounds = 0;
             }
         }
         /**

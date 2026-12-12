@@ -174,7 +174,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 4. **阶段四（进行中）**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
    每个功能一个 PR、带验证：
    ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→
-   ✅ Shape 显示与动画（`feat/shape-display`）→ Path 约束与动画 → Transform 约束 → Physics 约束（含风扰动、重力）→
+   ✅ Shape 显示与动画（`feat/shape-display`）→
+   ✅ Path 约束与动画（`feat/path-constraint`）→ Transform 约束 → Physics 约束（含风扰动、重力）→
    Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
@@ -257,3 +258,86 @@ Shape 不依赖它）。与 6.0.2 原实现的差异：修复了非 skinned 时�
 offset 判断且 Shape 与 Deform 互斥（原实现用未赋值的
 `ShapeData.offset` 判断、还会同时建 Deform pose 时间轴）。
 二进制 `.dbbin` 暂不支持携带 Shape 数据，旧二进制照常播放。
+
+### Path 约束与动画（已移植）
+
+基础 Path 约束在 5.7 已有（插槽显示 `type: "path"` 是贝塞尔路径，
+每个路径点占 3 个顶点 `[inControl, anchor, outControl]`，`lengths` 是
+各段曲线的累计长度，约束把一串骨骼沿路径排布）。本次移植 6.0.2 的
+增强：约束动画、路径形变动画、position 超出 0–1、贴合模式、绑骨路径。
+
+约束数据（骨架顶层 `path` 数组）新增字段，旧字段仍兼容：
+
+```json
+"path": [{
+  "name": "pc", "target": "pathSlot", "targetDisplay": "path1",
+  "bones": ["b1", "b2"],
+  "positionMode": "percent", "spacingMode": "percent", "rotateMode": "snip",
+  "position": 0.25, "spacing": 10, "rotateOffset": 0,
+  "rotateWeight": 1, "xWeight": 1, "yWeight": 1
+}]
+```
+
+语义与模式：
+
+- `positionMode: "percent"` 时 `position` 是路径总长比例（0–1），
+  `"fixed"` 时是距离；两种模式下 position 都可以超出范围，骨骼沿
+  路径端点切线方向外推（闭合路径 `closed: true` 则取模回绕）。
+- `spacingMode: "length"` 间距 = 骨骼长度 + `spacing`；
+  `"fixed"` 间距 = `spacing` 距离；`"percent"` 间距是路径总长比例，
+  6.0 数据写百分比数（`10` = 10%）、旧数据写小数（`0.1`），
+  大于 1 的值按百分比数读。第一根骨骼始终落在 position 处，
+  spacing 是相邻骨骼之间的距离。
+- `rotateMode: "tangent"` 骨骼朝向路径切线；`"chain"` 朝向下一个
+  采样点；`"chainScale"` 在 chain 基础上缩放骨骼贴合采样点；
+  `"snip"`（贴合，6.0.2 新增枚举）与 chainScale 相同地缩放贴合。
+  `rotateOffset` 是附加旋转角度（度）。
+- 权重从旧的 `rotateMix`/`translateMix` 拆成
+  `rotateWeight`/`xWeight`/`yWeight`，解析时旧字段作 fallback，
+  运行时旧字段保留为别名并保持同步。
+- `constantSpeed: true` 的路径按采样弧长表匀速映射距离；
+  否则按导出 `lengths` 分段、段内 t 线性（经典非匀速行为）。
+  `lengths` 缺失时自动采样估算，不再解析崩溃。
+
+动画新增三条约束时间轴（动画顶层 `path` 数组，帧 `value` 补间）与
+路径形变时间轴（复用 `shape` 段，指向 Path 显示时即为路径形变，
+帧 `vertices` 是相对基础顶点的偏移，与 mesh FFD 同构）：
+
+```json
+"animation": [{
+  "duration": 24, "name": "idle",
+  "path": [{
+    "name": "pc",
+    "position": [{ "duration": 12, "tweenEasing": 0, "value": 0 }, { "duration": 12, "value": 1 }],
+    "spacing": [{ "duration": 12, "tweenEasing": 0, "value": 0 }, { "duration": 12, "value": 100 }],
+    "weight": [{ "duration": 12, "tweenEasing": 0, "value": [1, 1, 1] }, { "duration": 12, "value": [0, 0, 0] }]
+  }],
+  "shape": [{
+    "name": "path1", "slot": "pathSlot",
+    "frame": [
+      { "duration": 12, "tweenEasing": 0, "vertices": [0, 0, 0, 0, 0, 0] },
+      { "duration": 12, "vertices": [0, 0, 0, 40, 0, 0] }
+    ]
+  }]
+}]
+```
+
+路径显示带 `weights`/`slotPose`/`bonePose` 时是绑骨（skinned）路径，
+路径点跟随 rigging 骨骼，形变帧按骨骼影响存储；不带权重时路径点
+跟随路径插槽的父骨骼。骨骼排序已考虑 Path 依赖：受约束骨骼排在
+路径父骨骼（未绑骨）或全部 rigging 骨骼（绑骨）之后求解。
+运行时可用 `armature.getPathConstraints()` 拿到约束，直接改
+`position`/`spacing`/权重后调用 `invalidUpdate()` 生效。
+Pixi 8.x 无需渲染代码，Path 是纯核心计算；legacy runtime 不改代码
+即可编译，核心求解对所有引擎一致生效。
+
+与 6.0.2 原实现的差异（均为修 bug）：贴合模式解析原写
+`case RotateMode.Snip:`（数字）匹配字符串永远不命中、求解器也未处理，
+移植版接受 `"snip"`/`"fit"`/`"3"` 并按 chainScale 贴合求解；
+position 超出末端的外推原符号错误且会落入贝塞尔求值被覆盖；
+切线在 t=0/1 原返回 0 角度；未绑骨路径顶点循环只填一半；
+路径形变值已被时间轴缩放、原未绑骨分支又乘一次 scale；
+spacing 百分比原让 fixed 模式间距残留旧值；无约束时间轴的动画
+原会给 Path 约束建 IK pose 时间轴写错字段，移植版建 Path pose
+时间轴恢复 position/spacing/权重；骨骼排序加了循环依赖防死循环。
+二进制 `.dbbin` 暂不支持携带新的 Path 动画/权重字段，旧二进制照常播放。
