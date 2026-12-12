@@ -171,11 +171,35 @@ package.json       # workspaces: ["packages/*", "examples/*"]
 3. **阶段三**：活跃线物理迁移到 `packages/` + workspaces + `dist/` 不入库；
    legacy 目录原地冻结、不迁移。这一步涉及大量文件移动和删除，
    需要能完整 push 的通道（本地 git push），不要用只支持新增/修改的 snapshot 推送硬做。
-4. **阶段四**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
+4. **阶段四（进行中）**：把 6.0.2 新功能逐个移植到主分支，**只面向核心 + Pixi 8.x**，
    每个功能一个 PR、带验证：
-   独立时间轴循环/缩放/偏移 → Shape 显示与动画 → Path 约束与动画 →
-   Transform 约束 → Physics 约束（含风扰动、重力）→ Mask 方向与更新顺序 →
-   固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
+   ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→ Shape 显示与动画 →
+   Path 约束与动画 → Transform 约束 → Physics 约束（含风扰动、重力）→
+   Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
+
+### 独立时间轴（已移植）
+
+6.0 数据可在骨骼/插槽的动画时间轴上加 `timelineConfig`，按帧类型 key 配置
+该时间轴自己的循环、缩放和偏移，时间轴长度（各帧 `duration` 之和）可以和
+动画总长度不一致：
+
+```json
+"bone": [{
+  "name": "bullet",
+  "translateFrame": [{ "duration": 4, "x": 0 }, { "duration": 4, "x": 40 }, { "duration": 0, "x": 80 }],
+  "timelineConfig": { "translateFrame": { "scale": 2, "offset": 6, "loop": true } }
+}]
+```
+
+语义：`scale` 是直接速度倍率（2 = 两倍速），`offset` 是帧数偏移，
+`loop: true` 时在该时间轴自身长度内取模循环，`loop: false`（默认）时
+超出自身长度停在最后一帧、小于 0 停在第一帧。主（事件）时间轴不受影响，
+仍决定动画总时长与循环次数。没有 `timelineConfig` 的旧数据行为与 5.7 完全一致，
+旧的骨骼 `scale`/`offset` 语义也保留；二进制 `.dbbin` 布局未改动
+（新配置存放在 `TimelineData` 对象字段上），旧二进制数据照常播放。
+与 6.0.2 原实现的差异：原实现改了 `BinaryOffset` 布局导致旧二进制不兼容、
+且无配置的短时间轴也会被钳制；移植版只在有 `timelineConfig` 时启用独立
+时间轴，保证旧数据兼容。
    注意：6.0 核心在 `Slot` 上新增了抽象方法 `_updateShape`、`_updateMask`，
    `Slot.init` 也多了 `shapeDisplay` 参数；只有 Pixi 8.x runtime 需要适配这些，
    legacy 引擎不逐个适配——这正是 6.0.2 删掉其他引擎的原因，也是冻结策略的依据。

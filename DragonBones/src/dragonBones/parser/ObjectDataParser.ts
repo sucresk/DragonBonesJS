@@ -1234,6 +1234,27 @@ namespace dragonBones {
 
             timeline.type = timelineType;
             timeline.offset = timelineOffset;
+            // Independent timeline config (6.0 data): per-timeline loop/scale/offset,
+            // keyed by the frames key, e.g. bone.timelineConfig.translateFrame.
+            // Absent in legacy data, which then plays exactly as before.
+            timeline.hasTimelineConfig = false;
+            timeline.timeScale = 1.0;
+            timeline.timeOffset = 0.0;
+            timeline.loop = false;
+            timeline.duration = 0.0;
+            if (rawData !== null && rawData[DataParser.TIMELINE_CONFIG] && rawData[DataParser.TIMELINE_CONFIG][framesKey]) {
+                const rawTimelineConfig = rawData[DataParser.TIMELINE_CONFIG][framesKey];
+                timeline.hasTimelineConfig = true;
+                timeline.timeScale = ObjectDataParser._getNumber(rawTimelineConfig, DataParser.SCALE, 1.0);
+                timeline.timeOffset = ObjectDataParser._getNumber(rawTimelineConfig, DataParser.OFFSET, 0.0);
+                timeline.loop = ObjectDataParser._getBoolean(rawTimelineConfig, DataParser.LOOP, false);
+                let timelineDuration = 0.0;
+                for (let i = 0, l = rawFrames.length; i < l; ++i) {
+                    const frameDuration = ObjectDataParser._getNumber(rawFrames[i], DataParser.DURATION, 1);
+                    timelineDuration += frameDuration >= 0 ? frameDuration : 0;
+                }
+                timeline.duration = timelineDuration;
+            }
             this._frameValueType = frameValueType;
             this._timeline = timeline;
             this._timelineArray.length += 1 + 1 + 1 + 1 + 1 + keyFrameCount;
@@ -1269,7 +1290,8 @@ namespace dragonBones {
                 this._timelineArray[timelineOffset + BinaryOffset.TimelineFrameOffset + 0] = frameParser.call(this, rawFrames[0], 0, 0) - this._animation.frameOffset;
             }
             else {
-                const totalFrameCount = this._animation.frameCount + 1; // One more frame than animation.
+                // Independent timelines may be longer than the animation itself.
+                const totalFrameCount = Math.max(this._animation.frameCount, timeline.hasTimelineConfig ? timeline.duration : 0) + 1; // One more frame than animation.
                 const frameIndices = this._data.frameIndices;
                 const frameIndicesOffset = frameIndices.length;
                 frameIndices.length += totalFrameCount;
@@ -1285,7 +1307,9 @@ namespace dragonBones {
                         frameStart = i; // frame.frameStart;
 
                         if (iK === keyFrameCount - 1) {
-                            frameCount = this._animation.frameCount - frameStart;
+                            frameCount = (timeline as TimelineData).hasTimelineConfig ?
+                                ObjectDataParser._getNumber(rawFrame, DataParser.DURATION, 1) :
+                                this._animation.frameCount - frameStart;
                         }
                         else {
                             if (rawFrame instanceof ActionFrame) {

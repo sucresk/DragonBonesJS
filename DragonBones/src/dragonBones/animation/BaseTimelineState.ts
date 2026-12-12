@@ -46,6 +46,9 @@ namespace dragonBones {
         protected _duration: number;
         protected _timeScale: number;
         protected _timeOffset: number;
+        protected _hasTimelineConfig: boolean;
+        protected _timeLoop: boolean;
+        protected _timelineDuration: number;
         protected _animationData: AnimationData;
         protected _timelineData: TimelineData | null;
         protected _armature: Armature;
@@ -75,6 +78,9 @@ namespace dragonBones {
             this._duration = 0.0;
             this._timeScale = 1.0;
             this._timeOffset = 0.0;
+            this._hasTimelineConfig = false;
+            this._timeLoop = false;
+            this._timelineDuration = 0.0;
             this._animationData = null as any; //
             this._timelineData = null as any; //
             this._armature = null as any; //
@@ -98,6 +104,30 @@ namespace dragonBones {
                 this.playState = this._actionTimeline.playState >= 0 ? 1 : -1;
                 this.currentPlayTimes = 1;
                 this.currentTime = this._actionTimeline.currentTime;
+            }
+            else if (this._actionTimeline !== null && this._hasTimelineConfig && this._timelineDuration > 0.0) {
+                // Independent timeline (6.0 data): this timeline has its own
+                // duration and loop/scale/offset, driven by the main (action)
+                // timeline time. scale is a direct speed multiplier, offset
+                // has already been converted from frames to seconds in init().
+                this.playState = this._actionTimeline.playState;
+                this.currentPlayTimes = this._actionTimeline.currentPlayTimes;
+
+                let timelineTime = this._actionTimeline.currentTime * this._timeScale + this._timeOffset;
+                if (this._timeLoop) {
+                    timelineTime %= this._timelineDuration;
+                    if (timelineTime < 0.0) {
+                        timelineTime += this._timelineDuration;
+                    }
+                }
+                else if (timelineTime >= this._timelineDuration) {
+                    timelineTime = this._timelineDuration + 0.000001; // Hold the last frame.
+                }
+                else if (timelineTime < 0.0) {
+                    timelineTime = 0.0;
+                }
+
+                this.currentTime = timelineTime;
             }
             else if (this._actionTimeline === null || this._timeScale !== 1.0 || this._timeOffset !== 0.0) { // Action timeline or has scale and offset.
                 const playTimes = this._animationState.playTimes;
@@ -185,8 +215,20 @@ namespace dragonBones {
                 //
                 this._frameCount = this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineKeyFrameCount];
                 this._frameValueOffset = this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineFrameValueOffset];
-                this._timeScale = 100.0 / this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineScale];
-                this._timeOffset = this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineOffset] * 0.01;
+                this._hasTimelineConfig = this._timelineData.hasTimelineConfig;
+                if (this._hasTimelineConfig) {
+                    this._timeScale = this._timelineData.timeScale;
+                    this._timeOffset = this._timelineData.timeOffset * this._frameRateR;
+                    this._timeLoop = this._timelineData.loop;
+                    this._timelineDuration = this._timelineData.duration * this._frameRateR;
+                }
+                else {
+                    // Legacy bone scale/offset semantics, unchanged.
+                    this._timeScale = 100.0 / this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineScale];
+                    this._timeOffset = this._timelineArray[this._timelineData.offset + BinaryOffset.TimelineOffset] * 0.01;
+                    this._timeLoop = false;
+                    this._timelineDuration = 0.0;
+                }
             }
         }
 
@@ -299,11 +341,15 @@ namespace dragonBones {
         protected _onArriveAtFrame(): void {
             if (
                 this._frameCount > 1 &&
-                (
-                    this._frameIndex !== this._frameCount - 1 ||
-                    this._animationState.playTimes === 0 ||
-                    this._animationState.currentPlayTimes < this._animationState.playTimes - 1
-                )
+                (this._hasTimelineConfig && this._timelineDuration > 0.0 ?
+                    // Independent timeline: loop wraps the last frame back to the
+                    // first; without loop the last frame is held, not tweened.
+                    (this._frameIndex !== this._frameCount - 1 || this._timeLoop) :
+                    (
+                        this._frameIndex !== this._frameCount - 1 ||
+                        this._animationState.playTimes === 0 ||
+                        this._animationState.currentPlayTimes < this._animationState.playTimes - 1
+                    ))
             ) {
                 this._tweenType = this._frameArray[this._frameOffset + BinaryOffset.FrameTweenType];
                 this._isTween = this._tweenType !== TweenType.None;
@@ -323,7 +369,9 @@ namespace dragonBones {
                 this._framePosition = this._frameArray[this._frameOffset] * this._frameRateR;
 
                 if (this._frameIndex === this._frameCount - 1) {
-                    this._frameDurationR = 1.0 / (this._animationData.duration - this._framePosition);
+                    const lastFrameDuration = (this._hasTimelineConfig && this._timelineDuration > 0.0 ?
+                        this._timelineDuration : this._animationData.duration) - this._framePosition;
+                    this._frameDurationR = lastFrameDuration > 0.0 ? 1.0 / lastFrameDuration : 0.0;
                 }
                 else {
                     const nextFrameOffset = this._animationData.frameOffset + this._timelineArray[(this._timelineData as TimelineData).offset + BinaryOffset.TimelineFrameOffset + this._frameIndex + 1];

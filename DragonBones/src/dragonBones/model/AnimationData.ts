@@ -347,11 +347,31 @@ namespace dragonBones {
         public type: TimelineType;
         public offset: number; // TimelineArray.
         public frameIndicesOffset: number; // FrameIndices.
+        /**
+         * Independent timeline config (6.0 data, `timelineConfig` in JSON).
+         * Only applied when `hasTimelineConfig` is true; legacy data without
+         * the config keeps the original 5.7 playback behaviour.
+         * `timeScale` is a direct speed multiplier (2 = twice as fast),
+         * `timeOffset` and `duration` are in frames, `loop` wraps the
+         * timeline within its own `duration` instead of the animation's.
+         * Stored on the data object instead of the timeline array so the
+         * binary (.dbbin) layout and old data stay compatible.
+         */
+        public hasTimelineConfig: boolean;
+        public timeScale: number;
+        public timeOffset: number;
+        public loop: boolean;
+        public duration: number;
 
         protected _onClear(): void {
             this.type = TimelineType.BoneAll;
             this.offset = 0;
             this.frameIndicesOffset = -1;
+            this.hasTimelineConfig = false;
+            this.timeScale = 1.0;
+            this.timeOffset = 0.0;
+            this.loop = false;
+            this.duration = 0.0;
         }
     }
     /**
