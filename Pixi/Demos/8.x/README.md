@@ -26,3 +26,17 @@ Your project
 ## Pixijs
 * [Get pixi.js](https://github.com/pixijs/pixi.js/releases/)
 * [Get pixi.js.d.ts](https://github.com/pixijs/pixi-typescript/blob/v4.x/pixi.js.d.ts)
+## Particle demo (bone + particle)
+`ParticleDemo` shows skeletal animation combined with real-time particles:
+a Shape-built mage (no textures) with a flame trail on the staff orb,
+magic stars on the hand, ground dust, and a click-triggered burst.
+Data is hand-written in `resource/particle_demo_ske.json`
+(top-level `shape` + `particle` definition libraries, displays only
+reference them; format: `docs/PARTICLE_FORMAT.md` in the repo root).
+
+It needs the **full build** `dragonBones.full.js` (the standard
+`dragonBones.js` plays the skeleton but does not render particles).
+`npm run start` builds the full runtime, compiles the demos, copies the
+runtime into `libs/dragonBones/` and serves the page; `index.html`
+loads the full build and starts `ParticleDemo` by default
+(switch demos by uncommenting another line).

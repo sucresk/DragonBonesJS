@@ -42,14 +42,33 @@ abstract class BaseDemo {
         PIXI.Assets.init({manifest: {bundles: [bundles]}});
         PIXI.Assets.loadBundle('all').then((resources:any) => {
             this._pixiResources = resources;
-            //
-            this._background.texture = this._pixiResources[BaseDemo.BACKGROUND_URL];
+            this._start();
+        }).catch(async () => {
+            // Tolerate missing optional resources (e.g. background.png is
+            // not in the repo): load what exists, skip what does not.
+            this._pixiResources = {};
+            for (const resource of this._resources) {
+                try {
+                    this._pixiResources[resource] = await PIXI.Assets.load(resource);
+                }
+                catch (e) {
+                    console.warn("Resource not loaded:", resource);
+                }
+            }
+            this._start();
+        });
+    }
+
+    private _start(): void {
+        const background = this._pixiResources[BaseDemo.BACKGROUND_URL];
+        if (background) {
+            this._background.texture = background;
             this._background.x = -this._background.texture.width * 0.5;
             this._background.y = -this._background.texture.height * 0.5;
             this.app.stage.addChild(this._background);
-            this.app.stage.addChild(this.armatureContainer);
-            this._onStart();
-        });
+        }
+        this.app.stage.addChild(this.armatureContainer);
+        this._onStart();
     }
 
     public addChild(child: PIXI.Container): PIXI.Container {

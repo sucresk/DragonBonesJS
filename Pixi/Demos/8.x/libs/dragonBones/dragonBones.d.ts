@@ -72,7 +72,9 @@ declare namespace dragonBones {
         Armature = 1,
         Mesh = 2,
         BoundingBox = 3,
-        Path = 4
+        Path = 4,
+        Shape = 5,
+        Particle = 6
     }
     /**
      * - Bounding box type.
@@ -144,7 +146,14 @@ declare namespace dragonBones {
         SlotDeform = 22,
         SlotZIndex = 23,
         SlotAlpha = 24,
+        SlotShape = 25,
+        SlotPath = 26,
         IKConstraint = 30,
+        PathConstraintPosition = 31,
+        PathConstraintSpacing = 32,
+        PathConstraintWeight = 33,
+        TransformConstraintWeight = 34,
+        PhysicsConstraintWeight = 35,
         AnimationProgress = 40,
         AnimationWeight = 41,
         AnimationParameter = 42
@@ -163,6 +172,20 @@ declare namespace dragonBones {
         None = 0,
         Additive = 1,
         Override = 2
+    }
+    /**
+     * - Heartbeat (tick) mode: real-time or fixed frequency.
+     * @version DragonBones 6.0
+     * @language en_US
+     */
+    /**
+     * - 心跳模式：实时或固定频率。
+     * @version DragonBones 6.0
+     * @language zh_CN
+     */
+    const enum TickMode {
+        RealTime = 0,
+        FixedFPS = 1
     }
     /**
      * - Animation fade out mode.
@@ -240,7 +263,9 @@ declare namespace dragonBones {
      */
     const enum ConstraintType {
         IK = 0,
-        Path = 1
+        Path = 1,
+        Transform = 2,
+        Physics = 3
     }
     /**
      * @private
@@ -263,7 +288,8 @@ declare namespace dragonBones {
     const enum RotateMode {
         Tangent = 0,
         Chain = 1,
-        ChainScale = 2
+        ChainScale = 2,
+        Snip = 3
     }
     /**
      * @private
@@ -283,8 +309,11 @@ declare namespace dragonBones {
         private readonly _events;
         private readonly _objects;
         private _eventManager;
+        private _fixedAccumulator;
+        private _systemTime;
         constructor(eventManager: IEventDispatcher);
         advanceTime(passedTime: number): void;
+        private _advanceTimeOnce;
         bufferEvent(value: EventObject): void;
         bufferObject(object: BaseObject): void;
         get clock(): WorldClock;
@@ -1207,6 +1236,41 @@ declare namespace dragonBones {
          */
         readonly armatures: Map<ArmatureData>;
         /**
+         * - All shared shape definition names.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 所有的共享形状定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        readonly shapeNames: Array<string>;
+        /**
+         * - Shared shape definitions declared at the top level of the data
+         *   file. Shape displays reference these by name instead of
+         *   embedding a copy of the vertices and paths.
+         * @private
+         */
+        readonly shapes: Map<ShapeData>;
+        /**
+         * - All shared particle definition names.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 所有的共享粒子定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        readonly particleNames: Array<string>;
+        /**
+         * - Shared particle definitions declared at the top level of the
+         *   data file. Particle displays reference these by name.
+         * @private
+         */
+        readonly particles: Map<ParticleData>;
+        /**
          * @private
          */
         userData: UserData | null;
@@ -1224,6 +1288,32 @@ declare namespace dragonBones {
          * @language zh_CN
          */
         getArmature(armatureName: string): ArmatureData | null;
+        /**
+         * - Get a shared shape definition by name.
+         * @param shapeName - The shape definition name.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 按名称获取共享形状定义。
+         * @param shapeName - 形状定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        getShape(shapeName: string): ShapeData | null;
+        /**
+         * - Get a shared particle definition by name.
+         * @param particleName - The particle definition name.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 按名称获取共享粒子定义。
+         * @param particleName - 粒子定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        getParticle(particleName: string): ParticleData | null;
     }
 }
 /**
@@ -1428,6 +1518,10 @@ declare namespace dragonBones {
          * @private
          */
         getMesh(skinName: string, slotName: string, meshName: string): MeshDisplayData | null;
+        /**
+         * @private
+         */
+        getDisplay(skinName: string, slotName: string, displayName: string): DisplayData | null;
         /**
          * - Get a specific animation data.
          * @param animationName - The animation animationName.
@@ -1775,6 +1869,12 @@ declare namespace dragonBones {
     /**
      * @private
      */
+    abstract class SkinnedDisplayData extends DisplayData {
+        readonly geometry: GeometryData;
+    }
+    /**
+     * @private
+     */
     class ImageDisplayData extends DisplayData {
         static toString(): string;
         readonly pivot: Point;
@@ -1798,9 +1898,8 @@ declare namespace dragonBones {
     /**
      * @private
      */
-    class MeshDisplayData extends DisplayData {
+    class MeshDisplayData extends SkinnedDisplayData {
         static toString(): string;
-        readonly geometry: GeometryData;
         texture: TextureData | null;
         protected _onClear(): void;
     }
@@ -1815,11 +1914,10 @@ declare namespace dragonBones {
     /**
      * @private
      */
-    class PathDisplayData extends DisplayData {
+    class PathDisplayData extends SkinnedDisplayData {
         static toString(): string;
         closed: boolean;
         constantSpeed: boolean;
-        readonly geometry: GeometryData;
         readonly curveLengths: Array<number>;
         protected _onClear(): void;
     }
@@ -1833,6 +1931,236 @@ declare namespace dragonBones {
         readonly bones: Array<BoneData>;
         protected _onClear(): void;
         addBone(value: BoneData): void;
+    }
+    /**
+     * @private
+     */
+    class ShapeDisplayData extends SkinnedDisplayData {
+        static toString(): string;
+        shape: ShapeData | null;
+        protected _onClear(): void;
+    }
+    /**
+     * - A particle display referencing a shared ParticleData definition.
+     *   Only small instance overrides live here; the configuration itself
+     *   is stored once in the top-level particle library.
+     * @private
+     */
+    class ParticleDisplayData extends DisplayData {
+        static toString(): string;
+        particle: ParticleData | null;
+        /** - Atlas texture for texture appearance, resolved by the factory. */
+        texture: TextureData | null;
+        emissionScale: number;
+        sizeScale: number;
+        seedOffset: number;
+        /** - Static emission intensity multiplier (timeline strength). */
+        intensity: number;
+        protected _onClear(): void;
+    }
+}
+/**
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2012-2025 DragonBones team and other contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+declare namespace dragonBones {
+    /**
+     * @private
+     */
+    interface ShapeFillStyle {
+        color: number;
+        opacity: number;
+    }
+    /**
+     * @private
+     */
+    interface ShapeStrokeStyle {
+        color: number;
+        opacity: number;
+        width: number;
+        type?: number;
+    }
+    /**
+     * @private
+     */
+    interface ShapePath {
+        indexes: Array<number>;
+        style: {
+            fill?: ShapeFillStyle;
+            stroke?: ShapeStrokeStyle;
+        };
+    }
+    /**
+     * - The shape data.
+     * @version DragonBones 6.0
+     * @language en_US
+     */
+    /**
+     * - 形状数据。
+     * @version DragonBones 6.0
+     * @language zh_CN
+     */
+    class ShapeData extends BaseObject {
+        static toString(): string;
+        offset: number;
+        /**
+         * - The shape definition name. Empty for legacy inline shapes.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 形状定义名称。旧内嵌形状为空。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        name: string;
+        /**
+         * @private
+         */
+        x: number;
+        /**
+         * @private
+         */
+        y: number;
+        /**
+         * - The shape vertices. Each bezier point contains 3 vertices:
+         *   the control point before the anchor, the anchor, and the control point after it.
+         *   [c0.x, c0.y, p.x, p.y, c1.x, c1.y]
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 形状顶点。组成这个形状的贝塞尔点，每个贝塞尔点包含 3 个顶点：
+         *   锚点前的控制点、锚点、锚点后的控制点。[c0.x, c0.y, p.x, p.y, c1.x, c1.y]
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        readonly vertices: Array<number>;
+        /**
+         * - The shape paths. Each path references bezier points by index and carries
+         *   its own fill and stroke style.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 形状路径。每条路径按索引引用贝塞尔点，并带自己的填充与描边样式。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        readonly paths: Array<ShapePath>;
+        protected _onClear(): void;
+    }
+}
+/**
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2012-2025 DragonBones team and other contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+declare namespace dragonBones {
+    interface ParticleAppearance {
+        type: string;
+        name: string;
+        shape: string;
+        bake: boolean;
+    }
+    /**
+     * - A shared particle definition declared at the top level of the data
+     *   file (`"particle": [{ "name": "fire", "version": 1, ... }]`).
+     *   Particle displays reference a definition by name and only carry
+     *   small instance overrides, so one configuration is stored once no
+     *   matter how many slots use it. See docs/PARTICLE_FORMAT.md.
+     *
+     *   This class is data only and is part of the standard build so that
+     *   particle data parses (and is skipped) without the particle
+     *   simulation/rendering code, which ships in the full build only.
+     * @version DragonBones 6.0
+     * @language en_US
+     */
+    /**
+     * - 文件顶层声明的共享粒子定义。粒子显示按名称引用定义，
+     *   只带少量实例覆盖参数，一份配置只存一份。
+     *   本类只有数据，属于标准版，使粒子数据在不带模拟/渲染代码时
+     *   也能解析并跳过；模拟与渲染只在完整版中。
+     * @version DragonBones 6.0
+     * @language zh_CN
+     */
+    class ParticleData extends BaseObject {
+        static toString(): string;
+        name: string;
+        version: number;
+        emissionRate: number;
+        burstCount: number;
+        burstInterval: number;
+        /** - Emission duration in seconds. 0 means endless when looping. */
+        duration: number;
+        loop: boolean;
+        prewarm: boolean;
+        /** - Simulate in slot local space instead of armature (world) space. */
+        localSpace: boolean;
+        lifetimeMin: number;
+        lifetimeMax: number;
+        speedMin: number;
+        speedMax: number;
+        /** - Emission direction in degrees, -90 is up (y-down space). */
+        angle: number;
+        spread: number;
+        emitterShape: string;
+        emitterRadius: number;
+        emitterWidth: number;
+        emitterHeight: number;
+        gravityX: number;
+        gravityY: number;
+        drag: number;
+        sizeStart: number;
+        sizeEnd: number;
+        sizeVariation: number;
+        colorStart: number;
+        colorEnd: number;
+        alphaStart: number;
+        alphaEnd: number;
+        blendMode: string;
+        maxParticles: number;
+        seed: number;
+        rotationSpeedMin: number;
+        rotationSpeedMax: number;
+        randomRotation: boolean;
+        readonly appearance: ParticleAppearance;
+        protected _onClear(): void;
     }
 }
 /**
@@ -2279,6 +2607,21 @@ declare namespace dragonBones {
         type: TimelineType;
         offset: number;
         frameIndicesOffset: number;
+        /**
+         * Independent timeline config (6.0 data, `timelineConfig` in JSON).
+         * Only applied when `hasTimelineConfig` is true; legacy data without
+         * the config keeps the original 5.7 playback behaviour.
+         * `timeScale` is a direct speed multiplier (2 = twice as fast),
+         * `timeOffset` and `duration` are in frames, `loop` wraps the
+         * timeline within its own `duration` instead of the animation's.
+         * Stored on the data object instead of the timeline array so the
+         * binary (.dbbin) layout and old data stay compatible.
+         */
+        hasTimelineConfig: boolean;
+        timeScale: number;
+        timeOffset: number;
+        loop: boolean;
+        duration: number;
         protected _onClear(): void;
     }
 }
@@ -3014,6 +3357,33 @@ declare namespace dragonBones {
          */
         getSlots(): Array<Slot>;
         /**
+         * - Get all path constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的路径约束。
+         * @language zh_CN
+         */
+        getPathConstraints(): Array<PathConstraint>;
+        /**
+         * - Get all transform constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的变换约束。
+         * @language zh_CN
+         */
+        getTransformConstraints(): Array<TransformConstraint>;
+        /**
+         * - Get all physics constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的物理约束。
+         * @language zh_CN
+         */
+        getPhysicsConstraints(): Array<PhysicsConstraint>;
+        /**
          * - Whether to flip the armature horizontally.
          * @version DragonBones 5.5
          * @language en_US
@@ -3511,6 +3881,7 @@ declare namespace dragonBones {
         protected _onClear(): void;
         updateDeformVertices(): void;
         getGeometryData(): GeometryData | null;
+        getShapeData(): ShapeData | null;
         getBoundingBox(): BoundingBoxData | null;
         getTextureData(): TextureData | null;
     }
@@ -3561,6 +3932,7 @@ declare namespace dragonBones {
         protected _displayDataDirty: boolean;
         protected _displayDirty: boolean;
         protected _geometryDirty: boolean;
+        protected _shapeDirty: boolean;
         protected _textureDirty: boolean;
         protected _visibleDirty: boolean;
         protected _blendModeDirty: boolean;
@@ -3576,6 +3948,21 @@ declare namespace dragonBones {
         protected _textureData: TextureData | null;
         protected _rawDisplay: any;
         protected _meshDisplay: any;
+        protected _shapeDisplay: any;
+        protected _particleDisplay: any;
+        /**
+         * - Runtime particle emission intensity multiplier. 1 is normal,
+         *   0 stops emission. Combine with the slot colour timeline for
+         *   visual strength.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 运行时粒子发射强度倍率，1 为正常，0 停止发射。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        particleIntensity: number;
         protected _display: any | null;
         protected _childArmature: Armature | null;
         /**
@@ -3594,6 +3981,18 @@ declare namespace dragonBones {
         protected abstract _updateColor(): void;
         protected abstract _updateFrame(): void;
         protected abstract _updateMesh(): void;
+        /**
+         * - Restart the slot particle system from its seed on the next
+         *   advance. No-op without particle support.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 下一次推进时按种子重启插槽粒子系统。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        resetParticle(): void;
         protected abstract _updateTransform(): void;
         protected abstract _identityTransform(): void;
         protected _hasDisplay(display: any): boolean;
@@ -3794,6 +4193,14 @@ declare namespace dragonBones {
          * @private
          */
         get meshDisplay(): any;
+        /**
+         * @private
+         */
+        get shapeDisplay(): any;
+        /**
+         * @private
+         */
+        get particleDisplay(): any;
         /**
          * - The display object that the slot displays at this time.
          * @example
@@ -5414,6 +5821,7 @@ declare namespace dragonBones {
         protected static readonly DATA_VERSION_5_0: string;
         protected static readonly DATA_VERSION_5_5: string;
         protected static readonly DATA_VERSION_5_6: string;
+        protected static readonly DATA_VERSION_6_0: string;
         protected static readonly DATA_VERSION: string;
         protected static readonly DATA_VERSIONS: Array<string>;
         protected static readonly TEXTURE_ATLAS: string;
@@ -5440,9 +5848,13 @@ declare namespace dragonBones {
         protected static readonly FRAME: string;
         protected static readonly IK: string;
         protected static readonly PATH_CONSTRAINT: string;
+        protected static readonly TRANSFORM_CONSTRAINT: string;
+        protected static readonly PHYSICS_CONSTRAINT: string;
         protected static readonly ANIMATION: string;
         protected static readonly TIMELINE: string;
         protected static readonly FFD: string;
+        protected static readonly SHAPE: string;
+        protected static readonly PARTICLE: string;
         protected static readonly TRANSLATE_FRAME: string;
         protected static readonly ROTATE_FRAME: string;
         protected static readonly SCALE_FRAME: string;
@@ -5458,6 +5870,7 @@ declare namespace dragonBones {
         protected static readonly PIVOT: string;
         protected static readonly AABB: string;
         protected static readonly COLOR: string;
+        protected static readonly OPACITY: string;
         protected static readonly VERSION: string;
         protected static readonly COMPATIBLE_VERSION: string;
         protected static readonly FRAME_RATE: string;
@@ -5485,11 +5898,16 @@ declare namespace dragonBones {
         protected static readonly BEND_POSITIVE: string;
         protected static readonly CHAIN: string;
         protected static readonly WEIGHT: string;
+        protected static readonly MASK: string;
+        protected static readonly MASK_RANGE: string;
+        protected static readonly MASK_UP: string;
         protected static readonly BLEND_TYPE: string;
         protected static readonly FADE_IN_TIME: string;
         protected static readonly PLAY_TIMES: string;
         protected static readonly SCALE: string;
         protected static readonly OFFSET: string;
+        protected static readonly LOOP: string;
+        protected static readonly TIMELINE_CONFIG: string;
         protected static readonly POSITION: string;
         protected static readonly DURATION: string;
         protected static readonly TWEEN_EASING: string;
@@ -5532,6 +5950,13 @@ declare namespace dragonBones {
         protected static readonly ROTATE_OFFSET: string;
         protected static readonly ROTATE_MIX: string;
         protected static readonly TRANSLATE_MIX: string;
+        protected static readonly ROTATE_WEIGHT: string;
+        protected static readonly X_WEIGHT: string;
+        protected static readonly Y_WEIGHT: string;
+        protected static readonly SCALE_WEIGHT: string;
+        protected static readonly TRANSLATE_WEIGHT: string;
+        protected static readonly LOCAL: string;
+        protected static readonly RELATIVE: string;
         protected static readonly TARGET_DISPLAY: string;
         protected static readonly CLOSED: string;
         protected static readonly CONSTANT_SPEED: string;
@@ -5539,6 +5964,16 @@ declare namespace dragonBones {
         protected static readonly LENGTHS: string;
         protected static readonly GOTO_AND_PLAY: string;
         protected static readonly DEFAULT_NAME: string;
+        protected static readonly SHEAR_X: string;
+        protected static readonly LIMIT: string;
+        protected static readonly FPS: string;
+        protected static readonly INERTIA: string;
+        protected static readonly STRENGTH: string;
+        protected static readonly DAMPING: string;
+        protected static readonly MASS: string;
+        protected static readonly WIND: string;
+        protected static readonly WIND_DISTURBANCE: string;
+        protected static readonly GRAVITY: string;
         protected static _getArmatureType(value: string): ArmatureType;
         protected static _getBoneType(value: string): BoneType;
         protected static _getPositionMode(value: string): PositionMode;
@@ -5591,6 +6026,7 @@ declare namespace dragonBones {
         protected static _getBoolean(rawData: any, key: string, defaultValue: boolean): boolean;
         protected static _getNumber(rawData: any, key: string, defaultValue: number): number;
         protected static _getString(rawData: any, key: string, defaultValue: string): string;
+        protected static _getColor(rawData: any, key: string, defaultValue: number): number;
         protected _rawTextureAtlasIndex: number;
         protected readonly _rawBones: Array<BoneData>;
         protected _data: DragonBonesData;
@@ -5600,6 +6036,8 @@ declare namespace dragonBones {
         protected _slot: SlotData;
         protected _skin: SkinData;
         protected _mesh: MeshDisplayData;
+        protected _shape: ShapeDisplayData;
+        protected _path: PathDisplayData;
         protected _animation: AnimationData;
         protected _timeline: TimelineData;
         protected _rawTextureAtlases: Array<any> | null;
@@ -5628,6 +6066,7 @@ declare namespace dragonBones {
         private readonly _weightSlotPose;
         private readonly _weightBonePoses;
         private readonly _cacheBones;
+        private readonly _rawShapeDefinitions;
         private readonly _slotChildActions;
         private _getCurvePoint;
         private _samplingEasingCurve;
@@ -5636,11 +6075,18 @@ declare namespace dragonBones {
         protected _parseArmature(rawData: any, scale: number): ArmatureData;
         protected _parseBone(rawData: any): BoneData;
         protected _parseIKConstraint(rawData: any): ConstraintData | null;
+        protected _parseTransformConstraint(rawData: any): ConstraintData | null;
+        protected _parsePhysicsConstraint(rawData: any): ConstraintData | null;
         protected _parsePathConstraint(rawData: any): ConstraintData | null;
         protected _parseSlot(rawData: any, zOrder: number): SlotData;
         protected _parseSkin(rawData: any): SkinData;
         protected _parseDisplay(rawData: any): DisplayData | null;
         protected _parsePath(rawData: any, display: PathDisplayData): void;
+        protected _copyShapePaths(rawShape: any, shape: ShapeData): void;
+        protected _parseParticleDefinition(rawData: any, scale: number): ParticleData;
+        protected _parseShapeDefinition(rawData: any, scale: number): ShapeData;
+        protected _cacheShapePoses(rawData: any, shapeDisplay: ShapeDisplayData): void;
+        protected _parseShape(rawData: any, shapeDisplay: ShapeDisplayData): ShapeData | null;
         protected _parsePivot(rawData: any, display: ImageDisplayData): void;
         protected _parseMesh(rawData: any, mesh: MeshDisplayData): void;
         protected _parseBoundingBox(rawData: any): BoundingBoxData | null;
@@ -5662,12 +6108,20 @@ declare namespace dragonBones {
         protected _parseSlotDisplayFrame(rawData: any, frameStart: number, frameCount: number): number;
         protected _parseSlotColorFrame(rawData: any, frameStart: number, frameCount: number): number;
         protected _parseSlotDeformFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parseSlotShapeFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parseSlotPathFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parseSkinnedDeformFrame(rawData: any, frameStart: number, frameCount: number, skinnedDisplayData: SkinnedDisplayData): number;
         protected _parseIKConstraintFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parsePathConstraintPositionFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parsePathConstraintSpacingFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parsePathConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parseTransformConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number;
+        protected _parsePhysicsConstraintWeightFrame(rawData: any, frameStart: number, frameCount: number): number;
         protected _parseActionData(rawData: any, type: ActionType, bone: BoneData | null, slot: SlotData | null): Array<ActionData>;
         protected _parseDeformFrame(rawData: any, frameStart: number, frameCount: number): number;
         protected _parseTransform(rawData: any, transform: Transform, scale: number): void;
         protected _parseColorTransform(rawData: any, color: ColorTransform): void;
-        protected _parseGeometry(rawData: any, geometry: GeometryData): void;
+        protected _parseGeometry(rawData: any, geometry: GeometryData, riggingData?: any): void;
         protected _parseArray(rawData: any): void;
         protected _modifyArray(): void;
         parseDragonBonesData(rawData: any, scale?: number): DragonBonesData | null;
@@ -5798,6 +6252,64 @@ declare namespace dragonBones {
          * @private
          */
         autoSearch: boolean;
+        /**
+         * - The heartbeat mode: real-time (default) or fixed frequency.
+         * In fixed frequency mode, advanceTime accumulates the elapsed
+         * time and runs whole fixed steps of fixedFPS seconds, keeping
+         * the remainder, so the simulation step is identical whatever
+         * the render frame rate is. Can be set on BaseFactory or on a
+         * subclass such as PixiFactory, and takes effect immediately.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 心跳模式：实时（默认）或固定频率。固定频率模式下
+         * advanceTime 会累加流逝时间、按 fixedFPS 秒的固定步长整步
+         * 推进并保留余数，渲染帧率不同模拟步长也一致。可以在
+         * BaseFactory 或 PixiFactory 等子类上设置，立即生效。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        static get tickMode(): TickMode;
+        static set tickMode(value: TickMode);
+        /**
+         * - Fixed frequency heartbeat interval, in seconds.
+         * Despite the name this is a step duration, not a frame rate:
+         * the default 0.01667 means one step every 0.01667 seconds
+         * (about 60 steps per second, matching 6.0.2). Set it to
+         * 1 / 60 for an exact 60 Hz step. Values that are not positive
+         * finite numbers fall back to real-time mode.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 固定频率心跳的步长，单位秒。名字虽叫 fixedFPS，实际是
+         * 每步时长而不是帧率：默认 0.01667 秒一步（约 60 步/秒，
+         * 与 6.0.2 一致），想要精确 60Hz 可设为 1 / 60。非正数或
+         * 非有限值时回退到实时模式。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        static get fixedFPS(): number;
+        static set fixedFPS(value: number);
+        /**
+         * - The most fixed steps one advanceTime call may run in fixed
+         * frequency mode (default 5). Whole steps beyond the cap are
+         * discarded after a long frame, keeping only the sub-step
+         * remainder, so a hitch cannot spiral into ever more catch-up
+         * steps. Invalid values fall back to 5.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 固定频率模式下单次 advanceTime 最多跑的步数（默认 5）。
+         * 长帧后超出上限的整步会被丢弃、只保留不足一步的余数，
+         * 避免卡顿后追赶步数越滚越多（螺旋死亡）。无效值回退到 5。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        static get fixedMaxSteps(): number;
+        static set fixedMaxSteps(value: number);
         protected readonly _dragonBonesDataMap: Map<DragonBonesData>;
         protected readonly _textureAtlasDataMap: Map<Array<TextureAtlasData>>;
         protected _dragonBones: DragonBones;
@@ -6279,6 +6791,84 @@ declare namespace dragonBones {
  */
 declare namespace dragonBones {
     /**
+     * - Deterministic particle simulation core (full build only).
+     *
+     *   Design follows the evaluated @particlr/runtime 0.11.0 approach:
+     *   a simulation core separated from rendering, seeded PRNG (mulberry32),
+     *   no Math.random / wall-clock reads, and a fixed 1/60 substep
+     *   accumulator so the same data + seed + elapsed time produces the
+     *   same frames at any render frame rate, in the editor preview and
+     *   in the runtime alike. The LoongBones particle definition is the
+     *   canonical format; it is converted to this simulation directly.
+     *
+     *   This file is intentionally not part of the standard build file
+     *   list; only the full build (tsconfig.full.json) includes it.
+     * @version DragonBones 6.0
+     * @language en_US
+     */
+    /**
+     * - 确定性粒子模拟核心（仅完整版）。种子随机、无 Math.random、
+     *   1/60 固定子步累加器，编辑器预览与 runtime 同数据同效果。
+     * @version DragonBones 6.0
+     * @language zh_CN
+     */
+    class ParticleSimulation {
+        static readonly STEP: number;
+        readonly data: ParticleData;
+        readonly particles: Array<ParticleState>;
+        aliveCount: number;
+        private readonly _emissionScale;
+        private readonly _sizeScale;
+        private readonly _seed;
+        private _rngState;
+        private _accumulator;
+        private _emissionAccumulator;
+        private _burstTimer;
+        private _emissionTime;
+        private _started;
+        private _finished;
+        constructor(data: ParticleData, emissionScale?: number, sizeScale?: number, seedOffset?: number);
+        reset(): void;
+        private _random;
+        private _range;
+        private _spawn;
+        private _step;
+        /**
+         * - Advance by elapsed seconds using fixed 1/60 substeps. Long
+         *   hitches are clamped so a stalled frame cannot spiral.
+         */
+        advance(passedTime: number, emitter: ParticleEmitterState): void;
+        /** - Simulate ahead so looping effects start fully developed. */
+        prewarm(emitter: ParticleEmitterState): void;
+        get finished(): boolean;
+        /** - Deterministic fingerprint of live particles, for tests. */
+        hash(): string;
+    }
+}
+/**
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2012-2025 DragonBones team and other contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+declare namespace dragonBones {
+    /**
      * - The PixiJS texture atlas data.
      * @version DragonBones 3.0
      * @language en_US
@@ -6341,6 +6931,11 @@ declare namespace dragonBones {
          * @private
          */
         debugDraw: boolean;
+        /**
+         * - The Pixi application, used to bake grayscale mask textures.
+         * Set it through PixiFactory.pixiApp before building armatures.
+         */
+        pixiApp: PIXI.Application | null;
         private _debugDraw;
         private _armature;
         private _debugDrawer;
@@ -6427,6 +7022,9 @@ declare namespace dragonBones {
         static toString(): string;
         private _textureScale;
         private _renderDisplay;
+        private _appliedMaskDisplay;
+        private _maskTextureSource;
+        private _maskTexture;
         protected _onClear(): void;
         protected _initDisplay(value: any, isRetain: boolean): void;
         protected _disposeDisplay(value: any, isRelease: boolean): void;
@@ -6439,11 +7037,45 @@ declare namespace dragonBones {
         protected _updateColor(): void;
         protected _updateFrame(): void;
         protected _updateMesh(): void;
+        private static _multiplyColor;
+        private static _multiplyOpacity;
+        protected _updateShape(): void;
+        /**
+         * - Bake the mask sprite into a white-silhouette texture. Pixi sprite
+         *   masks otherwise depend on the source colours; forcing RGB to
+         *   white keeps only the alpha shape (6.0.2 behaviour). Needs the
+         *   Pixi application renderer, see PixiFactory.pixiApp.
+         */
+        private _applyMaskTexture;
         protected _updateTransform(): void;
         protected _updateTransformV3(): void;
         protected _updateTransformV4(): void;
         protected _identityTransform(): void;
     }
+}
+/**
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2012-2025 DragonBones team and other contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+declare namespace dragonBones {
 }
 /**
  * The MIT License (MIT)
@@ -6569,6 +7201,14 @@ declare namespace dragonBones {
          * @language zh_CN
          */
         get soundEventManager(): PixiArmatureDisplay;
+        private _app;
+        /**
+         * - The Pixi application. Image masks are baked into grayscale
+         *   textures through its renderer, so set this before building
+         *   armatures that contain mask displays.
+         */
+        set pixiApp(app: PIXI.Application | null);
+        get pixiApp(): PIXI.Application | null;
     }
 }
 declare class PixiDBBinParser implements PIXI.LoaderParser<ArrayBuffer> {
