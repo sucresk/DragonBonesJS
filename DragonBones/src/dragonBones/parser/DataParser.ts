@@ -70,6 +70,7 @@ namespace dragonBones {
         protected static readonly IK: string = "ik";
         protected static readonly PATH_CONSTRAINT: string = "path";
         protected static readonly TRANSFORM_CONSTRAINT: string = "transform";
+        protected static readonly PHYSICS_CONSTRAINT: string = "physics";
 
         protected static readonly ANIMATION: string = "animation";
         protected static readonly TIMELINE: string = "timeline";
@@ -191,6 +192,18 @@ namespace dragonBones {
         protected static readonly GOTO_AND_PLAY: string = "gotoAndPlay";
 
         protected static readonly DEFAULT_NAME: string = "default";
+
+        // Physics constraint (6.0.2).
+        protected static readonly SHEAR_X: string = "shearX";
+        protected static readonly LIMIT: string = "limit";
+        protected static readonly FPS: string = "fps";
+        protected static readonly INERTIA: string = "inertia";
+        protected static readonly STRENGTH: string = "strength";
+        protected static readonly DAMPING: string = "damping";
+        protected static readonly MASS: string = "mass";
+        protected static readonly WIND: string = "wind";
+        protected static readonly WIND_DISTURBANCE: string = "windDisturbance";
+        protected static readonly GRAVITY: string = "gravity";
 
         protected static _getArmatureType(value: string): ArmatureType {
             switch (value.toLowerCase()) {

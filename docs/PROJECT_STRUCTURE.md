@@ -176,7 +176,8 @@ package.json       # workspaces: ["packages/*", "examples/*"]
    ✅ 独立时间轴循环/缩放/偏移（`feat/independent-timeline`）→
    ✅ Shape 显示与动画（`feat/shape-display`）→
    ✅ Path 约束与动画（`feat/path-constraint`）→
-   ✅ Transform 约束（`feat/transform-constraint`）→ Physics 约束（含风扰动、重力）→
+   ✅ Transform 约束（`feat/transform-constraint`）→
+   ✅ Physics 约束（含风扰动、重力，`feat/physics-constraint`）→
    Mask 方向与更新顺序 → 固定频率心跳、`fadeIn` 的 `resetToPose` 行为。
 
 ### 独立时间轴（已移植）
@@ -407,3 +408,64 @@ Pixi 8.x 无需渲染代码，Transform 是纯核心计算；legacy runtime
 最短弧；原实现部分权重在空闲帧重复混合向目标爬行，移植版
 用 dirty 门控并在混合前重置为未约束姿态。二进制 `.dbbin`
 暂不支持携带 Transform 约束，旧二进制照常播放。
+
+### Physics 约束（已移植）
+
+给一根骨骼加弹簧物理：骨骼移动的惯性加上风力/重力，按固定物理
+帧率积分出偏移，再叠加到骨骼全局变换上，适合头发、裙摆、飘带
+这类跟随摆动。约束数据在骨架顶层 `physics` 数组：
+
+```json
+"physics": [{
+  "name": "hairPhysics", "bone": "hair",
+  "x": 1, "y": 1, "rotate": 1, "scX": 0, "shearX": 0,
+  "limit": 50, "fps": 60, "inertia": 1, "strength": 50,
+  "damping": 0.1, "mass": 1, "wind": 0, "windDisturbance": 0.5,
+  "gravity": 1, "weight": 1
+}]
+```
+
+语义：
+
+- `bone` 是受约束骨骼（一根骨骼一个 Physics 约束，6.0.2 语义），
+  `armature.getPhysicsConstraints()` 可拿到全部实例。
+- `x`/`y`/`rotate`/`scX`/`shearX` 是通道权重（> 0 才启用该通道），
+  最终偏移再乘总权重 `weight`；`limit` 是 x/y 偏移上限（也是惯性
+  单帧增量上限），x/y 通道需要 `limit > 0` 才有偏移。
+- `inertia` 是骨骼移动带来的惯性拖拽强度，`strength` 是回正弹簧
+  强度，`damping` 是每物理子步的速度衰减比例，`mass` 是质量
+  （力除以质量），`wind` 是水平风力，`windDisturbance` 是风扰动
+  幅度，`gravity` 是重力。风力/重力按 100 单位参考骨架标定
+  （6.0.2 重力修复后的口径），x/y 平衡偏移约为
+  `wind * 100 / strength`、`gravity * 100 / strength`。
+- 时间步：求解器用约束自己的 `fps` 做固定子步，从 WorldClock
+  时间累加推进，所以骨架必须挂在 WorldClock 上驱动
+  （`armature.clock = clock` 后 `clock.advanceTime(dt)`）；没有
+  时钟时物理不运行（6.0.2 同样如此），手动
+  `armature.advanceTime(dt)` 不会推进物理。固定频率心跳模式还没
+  移植，渲染帧率变化时子步数随累加时间变化，平衡位置一致、
+  摆动相位会有细微差别；单帧时间间隔钳制在 0.25 秒内，切后台
+  回来不会一次跑完积压的子步。
+- 求解顺序：同一根骨骼上 Physics 最后求解（在 Transform/IK/Path
+  之后，6.0.2 的顺序）；子骨骼跟随物理偏移后的父骨骼。模拟
+  静止后约束会休眠，骨骼变换重算或 `invalidUpdate()` 时唤醒；
+  代码里可调 `constraint.reset()` 重置模拟。
+- 动画可驱动权重（6.0.2 本身没有这条时间轴，移植版按 Path/
+  Transform 权重时间轴的同构格式新增，编辑器导出格式待确认）：
+  动画顶层 `physics` 数组，`weight` 帧 `value` 为 `[weight]`；
+  没有该时间轴的动画会用 pose 时间轴把权重恢复为约束数据值。
+
+Pixi 8.x 无需渲染代码，Physics 是纯核心计算；legacy runtime
+不改代码即可编译，核心求解对所有引擎一致生效。
+
+与 6.0.2 原实现的差异：原实现不把约束注册进骨架约束列表、靠
+`Bone` 单引用在骨骼更新末尾驱动（约束不进 pose 时间轴、对象池
+不回收），移植版接入标准约束流程并保证同骨骼最后求解；风扰动
+原用 `Math.random()`，移植版用按约束名播种的确定性 LCG，同一
+数据每次运行扰动序列一致；原实现长帧间隔会累积出无界子步
+（切后台回来可能卡死），移植版钳制单帧 0.25 秒、子步上限 120；
+原实现 `fps` 缺失默认 1（物理几乎冻结）、`mass <= 0` 时质量倒数
+为无穷大把偏移毒成 NaN、`damping` 超出 [0, 1] 时速度乘子为负
+或放大，移植版分别默认 60、力响应为 0、钳制阻尼；重力/风扰动
+的符号修复（`da992dc`、`9cf06b7`、`cf46072`）已包含。二进制
+`.dbbin` 暂不支持携带 Physics 约束，旧二进制照常播放。

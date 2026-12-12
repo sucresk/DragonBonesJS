@@ -1112,6 +1112,40 @@ namespace dragonBones {
         }
     }
     /**
+     * - Physics constraint weight timeline. 6.0.2 had no such timeline
+     *   (the parameter fields were marked "for timeline state" but never
+     *   driven); the port adds it in the same shape as the Path and
+     *   Transform weight timelines. Frame value is [weight].
+     * @internal
+     */
+    export class PhysicsConstraintWeightTimelineState extends SingleValueTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.PhysicsConstraintWeightTimelineState]";
+        }
+
+        protected _onUpdateFrame(): void {
+            super._onUpdateFrame();
+
+            const physicsConstraint = this.target as PhysicsConstraint;
+            if (this._timelineData !== null) {
+                physicsConstraint._weight = this._result;
+            }
+            else {
+                physicsConstraint._weight = (physicsConstraint._constraintData as PhysicsConstraintData).weight;
+            }
+
+            physicsConstraint.invalidUpdate();
+            this.dirty = false;
+        }
+
+        public init(armature: Armature, animationState: AnimationState, timelineData: TimelineData | null): void {
+            super.init(armature, animationState, timelineData);
+
+            this._valueOffset = this._animationData.frameFloatOffset;
+            this._valueArray = this._animationData.parent.parent.frameFloatArray;
+        }
+    }
+    /**
      * @internal
      */
     export class IKConstraintTimelineState extends DoubleValueTimelineState {

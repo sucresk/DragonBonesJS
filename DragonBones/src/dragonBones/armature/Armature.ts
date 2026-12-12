@@ -729,6 +729,24 @@ namespace dragonBones {
             return transformConstraints;
         }
         /**
+         * - Get all physics constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的物理约束。
+         * @language zh_CN
+         */
+        public getPhysicsConstraints(): Array<PhysicsConstraint> {
+            const physicsConstraints: Array<PhysicsConstraint> = [];
+            for (const constraint of this._constraints) {
+                if (constraint instanceof PhysicsConstraint) {
+                    physicsConstraints.push(constraint);
+                }
+            }
+
+            return physicsConstraints;
+        }
+        /**
          * - Whether to flip the armature horizontally.
          * @version DragonBones 5.5
          * @language en_US
