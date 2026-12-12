@@ -114,6 +114,7 @@ namespace dragonBones {
         protected _buildArmature(dataPackage: BuildArmaturePackage): Armature {
             const armature = BaseObject.borrowObject(Armature);
             const armatureDisplay = new PixiArmatureDisplay(PIXI.Texture.EMPTY);
+            armatureDisplay.pixiApp = this._app;
 
             armature.init(
                 dataPackage.armature,
@@ -210,6 +211,19 @@ namespace dragonBones {
          */
         public get soundEventManager(): PixiArmatureDisplay {
             return this._dragonBones.eventManager as PixiArmatureDisplay;
+        }
+
+        private _app: PIXI.Application | null = null;
+        /**
+         * - The Pixi application. Image masks are baked into grayscale
+         *   textures through its renderer, so set this before building
+         *   armatures that contain mask displays.
+         */
+        public set pixiApp(app: PIXI.Application | null) {
+            this._app = app;
+        }
+        public get pixiApp(): PIXI.Application | null {
+            return this._app;
         }
     }
 }

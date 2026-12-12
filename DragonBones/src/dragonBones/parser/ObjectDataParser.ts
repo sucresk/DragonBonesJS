@@ -893,6 +893,12 @@ namespace dragonBones {
                 }
             }
 
+            if (display !== null) {
+                display.mask = ObjectDataParser._getBoolean(rawData, DataParser.MASK, false);
+                display.maskUp = ObjectDataParser._getBoolean(rawData, DataParser.MASK_UP, false);
+                display.maskRange = ObjectDataParser._getNumber(rawData, DataParser.MASK_RANGE, 0);
+            }
+
             if (display !== null && DataParser.TRANSFORM in rawData) {
                 this._parseTransform(rawData[DataParser.TRANSFORM], display.transform, this._armature.scale);
             }

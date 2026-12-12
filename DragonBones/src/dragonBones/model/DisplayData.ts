@@ -68,12 +68,31 @@ namespace dragonBones {
         public path: string;
         public readonly transform: Transform = new Transform();
         public parent: SkinData;
+        /**
+         * - Whether this display acts as a mask for neighbouring slots.
+         * @internal
+         */
+        public mask: boolean;
+        /**
+         * - Mask direction: true masks the following slots in display order,
+         *   false masks the preceding slots.
+         * @internal
+         */
+        public maskUp: boolean;
+        /**
+         * - How many neighbouring slots this display masks.
+         * @internal
+         */
+        public maskRange: number;
 
         protected _onClear(): void {
             this.name = "";
             this.path = "";
             this.transform.identity();
             this.parent = null as any; //
+            this.mask = false;
+            this.maskUp = false;
+            this.maskRange = 0;
         }
     }
     /**
