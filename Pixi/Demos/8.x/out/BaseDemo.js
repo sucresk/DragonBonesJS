@@ -1,9 +1,10 @@
 "use strict";
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
         function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : new P(function (resolve) { resolve(result.value); }).then(fulfilled, rejected); }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
@@ -45,14 +46,32 @@ class BaseDemo {
         PIXI.Assets.init({ manifest: { bundles: [bundles] } });
         PIXI.Assets.loadBundle('all').then((resources) => {
             this._pixiResources = resources;
-            //
-            this._background.texture = this._pixiResources[BaseDemo.BACKGROUND_URL];
+            this._start();
+        }).catch(() => __awaiter(this, void 0, void 0, function* () {
+            // Tolerate missing optional resources (e.g. background.png is
+            // not in the repo): load what exists, skip what does not.
+            this._pixiResources = {};
+            for (const resource of this._resources) {
+                try {
+                    this._pixiResources[resource] = yield PIXI.Assets.load(resource);
+                }
+                catch (e) {
+                    console.warn("Resource not loaded:", resource);
+                }
+            }
+            this._start();
+        }));
+    }
+    _start() {
+        const background = this._pixiResources[BaseDemo.BACKGROUND_URL];
+        if (background) {
+            this._background.texture = background;
             this._background.x = -this._background.texture.width * 0.5;
             this._background.y = -this._background.texture.height * 0.5;
             this.app.stage.addChild(this._background);
-            this.app.stage.addChild(this.armatureContainer);
-            this._onStart();
-        });
+        }
+        this.app.stage.addChild(this.armatureContainer);
+        this._onStart();
     }
     addChild(child) {
         return this.armatureContainer.addChild(child);

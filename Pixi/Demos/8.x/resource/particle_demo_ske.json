@@ -1,0 +1,1597 @@
+{
+  "frameRate": 24,
+  "name": "particle_demo",
+  "version": "6.0",
+  "compatibleVersion": "6.0",
+  "shape": [
+    {
+      "name": "robe",
+      "vertices": [
+        -49.6,
+        29.4,
+        -46,
+        0,
+        -32.2,
+        0.0,
+        32.2,
+        0.0,
+        46,
+        0,
+        49.6,
+        29.4,
+        66.4,
+        166.6,
+        70,
+        196,
+        49.0,
+        196.0,
+        -49.0,
+        196.0,
+        -70,
+        196,
+        -66.4,
+        166.6
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 3885711,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 2239058,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "belt",
+      "vertices": [
+        -48.3,
+        2.7,
+        -48,
+        0,
+        -33.6,
+        0.0,
+        33.6,
+        0.0,
+        48,
+        0,
+        48.3,
+        2.7,
+        49.7,
+        15.3,
+        50,
+        18,
+        35.0,
+        18.0,
+        -35.0,
+        18.0,
+        -50,
+        18,
+        -49.7,
+        15.3
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 15906116,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "vertices": [
+        33.32,
+        -2.55,
+        34.0,
+        0.0,
+        33.32,
+        2.55,
+        30.12,
+        14.45,
+        29.44,
+        17.0,
+        27.57,
+        18.87,
+        18.87,
+        27.57,
+        17.0,
+        29.44,
+        14.45,
+        30.12,
+        2.55,
+        33.32,
+        0.0,
+        34.0,
+        -2.55,
+        33.32,
+        -14.45,
+        30.12,
+        -17.0,
+        29.44,
+        -18.87,
+        27.57,
+        -27.57,
+        18.87,
+        -29.44,
+        17.0,
+        -30.12,
+        14.45,
+        -33.32,
+        2.55,
+        -34.0,
+        0.0,
+        -33.32,
+        -2.55,
+        -30.12,
+        -14.45,
+        -29.44,
+        -17.0,
+        -27.57,
+        -18.87,
+        -18.87,
+        -27.57,
+        -17.0,
+        -29.44,
+        -14.45,
+        -30.12,
+        -2.55,
+        -33.32,
+        -0.0,
+        -34.0,
+        2.55,
+        -33.32,
+        14.45,
+        -30.12,
+        17.0,
+        -29.44,
+        18.87,
+        -27.57,
+        27.57,
+        -18.87,
+        29.44,
+        -17.0,
+        30.12,
+        -14.45
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 16767411,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 13209439,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "hat",
+      "vertices": [
+        -46.3,
+        -4.5,
+        -52,
+        0,
+        -36.4,
+        0.0,
+        36.4,
+        0.0,
+        52,
+        0,
+        45.7,
+        -12.9,
+        16.3,
+        -73.1,
+        10,
+        -86,
+        6.4,
+        -77.6,
+        -10.4,
+        -38.4,
+        -14,
+        -30,
+        -19.7,
+        -25.5
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 5978782,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 3481695,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "hatBrim",
+      "vertices": [
+        -56.5,
+        -3.9,
+        -58,
+        -6,
+        -40.6,
+        -6.0,
+        40.6,
+        -6.0,
+        58,
+        -6,
+        56.5,
+        -3.9,
+        49.5,
+        5.9,
+        48,
+        8,
+        33.6,
+        8.0,
+        -33.6,
+        8.0,
+        -48,
+        8,
+        -49.5,
+        5.9
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 7161784,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "arm",
+      "vertices": [
+        -13.0,
+        12.9,
+        -13.0,
+        0,
+        -9.1,
+        0.0,
+        9.1,
+        0.0,
+        13.0,
+        0,
+        13.0,
+        12.9,
+        13.0,
+        73.1,
+        13.0,
+        86,
+        9.1,
+        86.0,
+        -9.1,
+        86.0,
+        -13.0,
+        86,
+        -13.0,
+        73.1
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 4608924,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 2239058,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "hand",
+      "vertices": [
+        14.7,
+        -1.12,
+        15.0,
+        0.0,
+        14.7,
+        1.12,
+        13.29,
+        6.38,
+        12.99,
+        7.5,
+        12.17,
+        8.32,
+        8.32,
+        12.17,
+        7.5,
+        12.99,
+        6.38,
+        13.29,
+        1.12,
+        14.7,
+        0.0,
+        15.0,
+        -1.12,
+        14.7,
+        -6.38,
+        13.29,
+        -7.5,
+        12.99,
+        -8.32,
+        12.17,
+        -12.17,
+        8.32,
+        -12.99,
+        7.5,
+        -13.29,
+        6.38,
+        -14.7,
+        1.12,
+        -15.0,
+        0.0,
+        -14.7,
+        -1.12,
+        -13.29,
+        -6.38,
+        -12.99,
+        -7.5,
+        -12.17,
+        -8.32,
+        -8.32,
+        -12.17,
+        -7.5,
+        -12.99,
+        -6.38,
+        -13.29,
+        -1.12,
+        -14.7,
+        -0.0,
+        -15.0,
+        1.12,
+        -14.7,
+        6.38,
+        -13.29,
+        7.5,
+        -12.99,
+        8.32,
+        -12.17,
+        12.17,
+        -8.32,
+        12.99,
+        -7.5,
+        13.29,
+        -6.38
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 16767411,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "leg",
+      "vertices": [
+        -14.0,
+        13.8,
+        -14.0,
+        0,
+        -9.8,
+        0.0,
+        9.8,
+        0.0,
+        14.0,
+        0,
+        14.0,
+        13.8,
+        14.0,
+        78.2,
+        14.0,
+        92,
+        9.8,
+        92.0,
+        -9.8,
+        92.0,
+        -14.0,
+        92,
+        -14.0,
+        78.2
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 2896728,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 1711928,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "boot",
+      "vertices": [
+        -15.0,
+        2.4,
+        -15,
+        0,
+        -10.5,
+        0.0,
+        10.5,
+        0.0,
+        15,
+        0,
+        17.25,
+        2.4,
+        27.75,
+        13.6,
+        30,
+        16,
+        23.25,
+        16.0,
+        -8.25,
+        16.0,
+        -15,
+        16,
+        -15.0,
+        13.6
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 7029795,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "staff",
+      "vertices": [
+        -5.0,
+        28.5,
+        -5.0,
+        0,
+        -3.5,
+        0.0,
+        3.5,
+        0.0,
+        5.0,
+        0,
+        5.0,
+        28.5,
+        5.0,
+        161.5,
+        5.0,
+        190,
+        3.5,
+        190.0,
+        -3.5,
+        190.0,
+        -5.0,
+        190,
+        -5.0,
+        161.5
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 9067051,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 6110234,
+              "opacity": 1,
+              "width": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "orb",
+      "vertices": [
+        23.52,
+        -1.8,
+        24.0,
+        0.0,
+        23.52,
+        1.8,
+        21.26,
+        10.2,
+        20.78,
+        12.0,
+        19.46,
+        13.32,
+        13.32,
+        19.46,
+        12.0,
+        20.78,
+        10.2,
+        21.26,
+        1.8,
+        23.52,
+        0.0,
+        24.0,
+        -1.8,
+        23.52,
+        -10.2,
+        21.26,
+        -12.0,
+        20.78,
+        -13.32,
+        19.46,
+        -19.46,
+        13.32,
+        -20.78,
+        12.0,
+        -21.26,
+        10.2,
+        -23.52,
+        1.8,
+        -24.0,
+        0.0,
+        -23.52,
+        -1.8,
+        -21.26,
+        -10.2,
+        -20.78,
+        -12.0,
+        -19.46,
+        -13.32,
+        -13.32,
+        -19.46,
+        -12.0,
+        -20.78,
+        -10.2,
+        -21.26,
+        -1.8,
+        -23.52,
+        -0.0,
+        -24.0,
+        1.8,
+        -23.52,
+        10.2,
+        -21.26,
+        12.0,
+        -20.78,
+        13.32,
+        -19.46,
+        19.46,
+        -13.32,
+        20.78,
+        -12.0,
+        21.26,
+        -10.2
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 8316927,
+              "opacity": 1
+            },
+            "stroke": {
+              "color": 2850470,
+              "opacity": 1,
+              "width": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "star",
+      "vertices": [
+        -1.49,
+        -35.48,
+        0.0,
+        -40.0,
+        1.49,
+        -35.48,
+        8.42,
+        -14.41,
+        9.9,
+        -9.9,
+        14.41,
+        -8.42,
+        35.48,
+        -1.49,
+        40.0,
+        0.0,
+        35.48,
+        1.49,
+        14.41,
+        8.42,
+        9.9,
+        9.9,
+        8.42,
+        14.41,
+        1.49,
+        35.48,
+        0.0,
+        40.0,
+        -1.49,
+        35.48,
+        -8.42,
+        14.41,
+        -9.9,
+        9.9,
+        -14.41,
+        8.42,
+        -35.48,
+        1.49,
+        -40.0,
+        0.0,
+        -35.48,
+        -1.49,
+        -14.41,
+        -8.42,
+        -9.9,
+        -9.9,
+        -8.42,
+        -14.41
+      ],
+      "paths": [
+        {
+          "indexes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            0
+          ],
+          "style": {
+            "fill": {
+              "color": 16777215,
+              "opacity": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "particle": [
+    {
+      "name": "flameTrail",
+      "version": 1,
+      "emissionRate": 170,
+      "lifetime": [
+        0.45,
+        1.0
+      ],
+      "speed": [
+        20,
+        70
+      ],
+      "angle": -90,
+      "spread": 40,
+      "emitter": {
+        "shape": "circle",
+        "radius": 10
+      },
+      "gravity": [
+        0,
+        -70
+      ],
+      "size": {
+        "start": 56,
+        "end": 6
+      },
+      "color": {
+        "start": "#ffd27a",
+        "end": "#ff4d00",
+        "alpha": [
+          0.9,
+          0
+        ]
+      },
+      "blendMode": "add",
+      "maxParticles": 500,
+      "seed": 7,
+      "prewarm": true,
+      "appearance": {
+        "type": "builtin",
+        "name": "softCircle"
+      }
+    },
+    {
+      "name": "magicStars",
+      "version": 1,
+      "emissionRate": 34,
+      "lifetime": [
+        0.8,
+        1.6
+      ],
+      "speed": [
+        25,
+        80
+      ],
+      "angle": -90,
+      "spread": 90,
+      "emitter": {
+        "shape": "circle",
+        "radius": 16
+      },
+      "gravity": [
+        0,
+        55
+      ],
+      "drag": 0.6,
+      "size": {
+        "start": 30,
+        "end": 8
+      },
+      "color": {
+        "start": "#ffe66d",
+        "end": "#ff8500",
+        "alpha": [
+          1,
+          0.15
+        ]
+      },
+      "blendMode": "add",
+      "maxParticles": 300,
+      "seed": 11,
+      "prewarm": true,
+      "rotationSpeed": [
+        -200,
+        200
+      ],
+      "randomRotation": true,
+      "appearance": {
+        "type": "shape",
+        "shape": "star",
+        "bake": true
+      }
+    },
+    {
+      "name": "burst",
+      "version": 1,
+      "emissionRate": 0,
+      "burst": {
+        "count": 280,
+        "interval": 0
+      },
+      "loop": false,
+      "lifetime": [
+        0.5,
+        1.4
+      ],
+      "speed": [
+        80,
+        430
+      ],
+      "angle": 0,
+      "spread": 360,
+      "gravity": [
+        0,
+        300
+      ],
+      "drag": 1.1,
+      "size": {
+        "start": 42,
+        "end": 4
+      },
+      "color": {
+        "start": "#fff3b0",
+        "end": "#d00000",
+        "alpha": [
+          1,
+          0
+        ]
+      },
+      "blendMode": "add",
+      "maxParticles": 400,
+      "seed": 3,
+      "randomRotation": true,
+      "appearance": {
+        "type": "builtin",
+        "name": "softCircle"
+      }
+    },
+    {
+      "name": "dust",
+      "version": 1,
+      "emissionRate": 22,
+      "lifetime": [
+        0.7,
+        1.4
+      ],
+      "speed": [
+        15,
+        55
+      ],
+      "angle": 0,
+      "spread": 70,
+      "emitter": {
+        "shape": "box",
+        "width": 90,
+        "height": 8
+      },
+      "gravity": [
+        0,
+        -12
+      ],
+      "size": {
+        "start": 20,
+        "end": 44
+      },
+      "color": {
+        "start": "#cbb79a",
+        "end": "#8a7a63",
+        "alpha": [
+          0.45,
+          0
+        ]
+      },
+      "blendMode": "normal",
+      "maxParticles": 200,
+      "seed": 5,
+      "prewarm": true,
+      "appearance": {
+        "type": "builtin",
+        "name": "softCircle"
+      }
+    }
+  ],
+  "armature": [
+    {
+      "type": "Armature",
+      "frameRate": 24,
+      "name": "mage",
+      "bone": [
+        {
+          "name": "root",
+          "length": 10
+        },
+        {
+          "name": "hips",
+          "parent": "root",
+          "length": 10,
+          "transform": {
+            "y": -150
+          }
+        },
+        {
+          "name": "body",
+          "parent": "hips",
+          "length": 10,
+          "transform": {
+            "y": -8
+          }
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "length": 10,
+          "transform": {
+            "y": -118
+          }
+        },
+        {
+          "name": "armL",
+          "parent": "body",
+          "length": 86,
+          "transform": {
+            "x": -44,
+            "y": -96,
+            "skY": 28
+          }
+        },
+        {
+          "name": "handL",
+          "parent": "armL",
+          "length": 10,
+          "transform": {
+            "y": 86
+          }
+        },
+        {
+          "name": "armR",
+          "parent": "body",
+          "length": 86,
+          "transform": {
+            "x": 44,
+            "y": -96,
+            "skY": -38
+          }
+        },
+        {
+          "name": "handR",
+          "parent": "armR",
+          "length": 10,
+          "transform": {
+            "y": 86
+          }
+        },
+        {
+          "name": "staff",
+          "parent": "handR",
+          "length": 190,
+          "transform": {
+            "x": 6,
+            "y": -150,
+            "skY": 12
+          }
+        },
+        {
+          "name": "orb",
+          "parent": "staff",
+          "length": 10,
+          "transform": {
+            "y": -6
+          }
+        },
+        {
+          "name": "legL",
+          "parent": "hips",
+          "length": 92,
+          "transform": {
+            "x": -26,
+            "y": 58,
+            "skY": 8
+          }
+        },
+        {
+          "name": "legR",
+          "parent": "hips",
+          "length": 92,
+          "transform": {
+            "x": 26,
+            "y": 58,
+            "skY": -8
+          }
+        }
+      ],
+      "slot": [
+        {
+          "name": "dust",
+          "parent": "root"
+        },
+        {
+          "name": "legL",
+          "parent": "legL"
+        },
+        {
+          "name": "legR",
+          "parent": "legR"
+        },
+        {
+          "name": "robe",
+          "parent": "body"
+        },
+        {
+          "name": "belt",
+          "parent": "body"
+        },
+        {
+          "name": "armL",
+          "parent": "armL"
+        },
+        {
+          "name": "handL",
+          "parent": "handL"
+        },
+        {
+          "name": "head",
+          "parent": "head"
+        },
+        {
+          "name": "hat",
+          "parent": "head"
+        },
+        {
+          "name": "armR",
+          "parent": "armR"
+        },
+        {
+          "name": "handR",
+          "parent": "handR"
+        },
+        {
+          "name": "staff",
+          "parent": "staff"
+        },
+        {
+          "name": "orb",
+          "parent": "orb"
+        },
+        {
+          "name": "flame",
+          "parent": "orb"
+        },
+        {
+          "name": "stars",
+          "parent": "handL"
+        },
+        {
+          "name": "burst",
+          "parent": "orb"
+        }
+      ],
+      "skin": [
+        {
+          "name": "",
+          "slot": [
+            {
+              "name": "dust",
+              "display": [
+                {
+                  "name": "dust1",
+                  "type": "particle",
+                  "particle": "dust"
+                }
+              ]
+            },
+            {
+              "name": "legL",
+              "display": [
+                {
+                  "name": "legL1",
+                  "type": "shape",
+                  "shape": "leg"
+                }
+              ]
+            },
+            {
+              "name": "legR",
+              "display": [
+                {
+                  "name": "legR1",
+                  "type": "shape",
+                  "shape": "leg"
+                }
+              ]
+            },
+            {
+              "name": "robe",
+              "display": [
+                {
+                  "name": "robe1",
+                  "type": "shape",
+                  "shape": "robe",
+                  "transform": {
+                    "y": -108
+                  }
+                }
+              ]
+            },
+            {
+              "name": "belt",
+              "display": [
+                {
+                  "name": "belt1",
+                  "type": "shape",
+                  "shape": "belt",
+                  "transform": {
+                    "y": -42
+                  }
+                }
+              ]
+            },
+            {
+              "name": "armL",
+              "display": [
+                {
+                  "name": "armL1",
+                  "type": "shape",
+                  "shape": "arm"
+                }
+              ]
+            },
+            {
+              "name": "handL",
+              "display": [
+                {
+                  "name": "handL1",
+                  "type": "shape",
+                  "shape": "hand"
+                }
+              ]
+            },
+            {
+              "name": "head",
+              "display": [
+                {
+                  "name": "head1",
+                  "type": "shape",
+                  "shape": "head",
+                  "transform": {
+                    "y": -26
+                  }
+                }
+              ]
+            },
+            {
+              "name": "hat",
+              "display": [
+                {
+                  "name": "hat1",
+                  "type": "shape",
+                  "shape": "hat",
+                  "transform": {
+                    "y": -52
+                  }
+                }
+              ]
+            },
+            {
+              "name": "armR",
+              "display": [
+                {
+                  "name": "armR1",
+                  "type": "shape",
+                  "shape": "arm"
+                }
+              ]
+            },
+            {
+              "name": "handR",
+              "display": [
+                {
+                  "name": "handR1",
+                  "type": "shape",
+                  "shape": "hand"
+                }
+              ]
+            },
+            {
+              "name": "staff",
+              "display": [
+                {
+                  "name": "staff1",
+                  "type": "shape",
+                  "shape": "staff"
+                }
+              ]
+            },
+            {
+              "name": "orb",
+              "display": [
+                {
+                  "name": "orb1",
+                  "type": "shape",
+                  "shape": "orb"
+                }
+              ]
+            },
+            {
+              "name": "flame",
+              "display": [
+                {
+                  "name": "flame1",
+                  "type": "particle",
+                  "particle": "flameTrail"
+                }
+              ]
+            },
+            {
+              "name": "stars",
+              "display": [
+                {
+                  "name": "stars1",
+                  "type": "particle",
+                  "particle": "magicStars"
+                }
+              ]
+            },
+            {
+              "name": "burst",
+              "display": [
+                {
+                  "name": "burst1",
+                  "type": "particle",
+                  "particle": "burst"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "animation": [
+        {
+          "name": "idle",
+          "duration": 48,
+          "bone": [
+            {
+              "name": "hips",
+              "translateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": -7
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": 0
+                }
+              ]
+            },
+            {
+              "name": "body",
+              "rotateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 3
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                }
+              ]
+            },
+            {
+              "name": "head",
+              "rotateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": -3
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 3
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": -3
+                }
+              ]
+            },
+            {
+              "name": "armL",
+              "rotateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 14
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                }
+              ]
+            },
+            {
+              "name": "armR",
+              "rotateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": -16
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                }
+              ]
+            },
+            {
+              "name": "staff",
+              "rotateFrame": [
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 24,
+                  "tweenEasing": 0,
+                  "rotate": 8
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "attack",
+          "duration": 36,
+          "bone": [
+            {
+              "name": "body",
+              "rotateFrame": [
+                {
+                  "duration": 8,
+                  "tweenEasing": 0,
+                  "rotate": -8
+                },
+                {
+                  "duration": 10,
+                  "tweenEasing": 0,
+                  "rotate": 14
+                },
+                {
+                  "duration": 18,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": -8
+                }
+              ]
+            },
+            {
+              "name": "armR",
+              "rotateFrame": [
+                {
+                  "duration": 8,
+                  "tweenEasing": 0,
+                  "rotate": 38
+                },
+                {
+                  "duration": 10,
+                  "tweenEasing": 0,
+                  "rotate": -95
+                },
+                {
+                  "duration": 18,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 38
+                }
+              ]
+            },
+            {
+              "name": "staff",
+              "rotateFrame": [
+                {
+                  "duration": 8,
+                  "tweenEasing": 0,
+                  "rotate": 20
+                },
+                {
+                  "duration": 10,
+                  "tweenEasing": 0,
+                  "rotate": -55
+                },
+                {
+                  "duration": 18,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": 20
+                }
+              ]
+            },
+            {
+              "name": "armL",
+              "rotateFrame": [
+                {
+                  "duration": 8,
+                  "tweenEasing": 0,
+                  "rotate": -20
+                },
+                {
+                  "duration": 10,
+                  "tweenEasing": 0,
+                  "rotate": 30
+                },
+                {
+                  "duration": 18,
+                  "tweenEasing": 0,
+                  "rotate": 0
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "rotate": -20
+                }
+              ]
+            },
+            {
+              "name": "hips",
+              "translateFrame": [
+                {
+                  "duration": 8,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": 4
+                },
+                {
+                  "duration": 10,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": -14
+                },
+                {
+                  "duration": 18,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "duration": 0,
+                  "tweenEasing": 0,
+                  "x": 0,
+                  "y": 4
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
