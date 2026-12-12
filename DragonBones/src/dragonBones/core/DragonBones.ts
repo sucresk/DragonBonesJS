@@ -153,8 +153,12 @@ namespace dragonBones {
         SlotZIndex = 23,
         SlotAlpha = 24,
         SlotShape = 25,
+        SlotPath = 26,
 
         IKConstraint = 30,
+        PathConstraintPosition = 31,
+        PathConstraintSpacing = 32,
+        PathConstraintWeight = 33,
 
         AnimationProgress = 40,
         AnimationWeight = 41,
@@ -274,7 +278,10 @@ namespace dragonBones {
     export const enum RotateMode {
         Tangent,
         Chain,
-        ChainScale
+        ChainScale,
+        // Fit ("snip") mode from 6.0.2: bones fit the path like ChainScale,
+        // each bone is scaled so its tip reaches the next sampled point.
+        Snip
     }
     /**
      * @private

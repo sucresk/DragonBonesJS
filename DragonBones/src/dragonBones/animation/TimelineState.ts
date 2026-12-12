@@ -963,6 +963,118 @@ namespace dragonBones {
         }
     }
     /**
+     * - Path display deform timeline. Same storage and blending as a mesh
+     *   deform timeline; the deformed vertices are consumed by
+     *   PathConstraint when it samples the path. 6.0.2 duplicated the whole
+     *   DeformTimelineState body for this, the port reuses it like Shape.
+     * @internal
+     */
+    export class PathTimelineState extends DeformTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.PathTimelineState]";
+        }
+    }
+    /**
+     * @internal
+     */
+    export class PathConstraintPositionTimelineState extends SingleValueTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.PathConstraintPositionTimelineState]";
+        }
+
+        protected _onUpdateFrame(): void {
+            super._onUpdateFrame();
+
+            const pathConstraint = this.target as PathConstraint;
+            if (this._timelineData !== null) {
+                pathConstraint.position = this._result;
+            }
+            else {
+                pathConstraint.position = (pathConstraint._constraintData as PathConstraintData).position;
+            }
+
+            pathConstraint.invalidUpdate();
+            this.dirty = false;
+        }
+
+        public init(armature: Armature, animationState: AnimationState, timelineData: TimelineData | null): void {
+            super.init(armature, animationState, timelineData);
+
+            this._valueOffset = this._animationData.frameFloatOffset;
+            this._valueArray = this._animationData.parent.parent.frameFloatArray;
+        }
+    }
+    /**
+     * @internal
+     */
+    export class PathConstraintSpacingTimelineState extends SingleValueTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.PathConstraintSpacingTimelineState]";
+        }
+
+        protected _onUpdateFrame(): void {
+            super._onUpdateFrame();
+
+            const pathConstraint = this.target as PathConstraint;
+            if (this._timelineData !== null) {
+                pathConstraint.spacing = this._result;
+            }
+            else {
+                pathConstraint.spacing = (pathConstraint._constraintData as PathConstraintData).spacing;
+            }
+
+            pathConstraint.invalidUpdate();
+            this.dirty = false;
+        }
+
+        public init(armature: Armature, animationState: AnimationState, timelineData: TimelineData | null): void {
+            super.init(armature, animationState, timelineData);
+
+            this._valueOffset = this._animationData.frameFloatOffset;
+            this._valueArray = this._animationData.parent.parent.frameFloatArray;
+        }
+    }
+    /**
+     * @internal
+     */
+    export class PathConstraintWeightTimelineState extends MutilpleValueTimelineState {
+        public static toString(): string {
+            return "[class dragonBones.PathConstraintWeightTimelineState]";
+        }
+
+        protected _onUpdateFrame(): void {
+            super._onUpdateFrame();
+
+            const pathConstraint = this.target as PathConstraint;
+            if (this._timelineData !== null) {
+                const result = this._rd;
+                pathConstraint.rotateWeight = result[0];
+                pathConstraint.xWeight = result[1];
+                pathConstraint.yWeight = result[2];
+            }
+            else {
+                const pathConstraintData = pathConstraint._constraintData as PathConstraintData;
+                pathConstraint.rotateWeight = pathConstraintData.rotateWeight;
+                pathConstraint.xWeight = pathConstraintData.xWeight;
+                pathConstraint.yWeight = pathConstraintData.yWeight;
+            }
+
+            // Keep the legacy aliases in sync.
+            pathConstraint.rotateMix = pathConstraint.rotateWeight;
+            pathConstraint.translateMix = pathConstraint.xWeight;
+            pathConstraint.invalidUpdate();
+            this.dirty = false;
+        }
+
+        public init(armature: Armature, animationState: AnimationState, timelineData: TimelineData | null): void {
+            super.init(armature, animationState, timelineData);
+
+            this._valueCount = 3;
+            this._valueOffset = this._animationData.frameFloatOffset;
+            this._valueArray = this._animationData.parent.parent.frameFloatArray;
+        }
+    }
+    /**
      * @internal
      */
     export class IKConstraintTimelineState extends DoubleValueTimelineState {

@@ -173,6 +173,9 @@ namespace dragonBones {
         protected static readonly ROTATE_OFFSET: string = "rotateOffset";
         protected static readonly ROTATE_MIX: string = "rotateMix";
         protected static readonly TRANSLATE_MIX: string = "translateMix";
+        protected static readonly ROTATE_WEIGHT: string = "rotateWeight";
+        protected static readonly X_WEIGHT: string = "xWeight";
+        protected static readonly Y_WEIGHT: string = "yWeight";
 
         protected static readonly TARGET_DISPLAY: string = "targetDisplay";
         protected static readonly CLOSED: string = "closed";
@@ -252,6 +255,13 @@ namespace dragonBones {
 
                 case "chainscale":
                     return RotateMode.ChainScale;
+
+                case "snip":
+                case "fit":
+                case "3":
+                    // 6.0.2 wrote `case RotateMode.Snip:` (a number) in this
+                    // string switch, so the fit mode could never be parsed.
+                    return RotateMode.Snip;
 
                 default:
                     return RotateMode.Tangent;

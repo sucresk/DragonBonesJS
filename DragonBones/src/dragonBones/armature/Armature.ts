@@ -693,6 +693,24 @@ namespace dragonBones {
             return this._slots;
         }
         /**
+         * - Get all path constraints.
+         * @language en_US
+         */
+        /**
+         * - 获取所有的路径约束。
+         * @language zh_CN
+         */
+        public getPathConstraints(): Array<PathConstraint> {
+            const pathConstraints: Array<PathConstraint> = [];
+            for (const constraint of this._constraints) {
+                if (constraint instanceof PathConstraint) {
+                    pathConstraints.push(constraint);
+                }
+            }
+
+            return pathConstraints;
+        }
+        /**
          * - Whether to flip the armature horizontally.
          * @version DragonBones 5.5
          * @language en_US
