@@ -522,7 +522,15 @@ namespace dragonBones {
                     this._pivotX *= width * scale;
                     this._pivotY *= height * scale;
 
-                    if (frame !== null) {
+                    if (frame !== null && !this._textureData.rotated) {
+                        // frame.x/frame.y are the negative trim offset in the
+                        // unrotated image space. For a texture rotated in the
+                        // atlas the renderer un-rotates it, so adding the
+                        // unrotated trim offset again shifts the pivot by the
+                        // trim amount (6.0.2 fix: "pivot is wrong when texture
+                        // is rotated"). 6.0.2 dropped the offset unconditionally;
+                        // keep it for unrotated trimmed textures, where it is
+                        // required to place the pivot in trimmed coordinates.
                         this._pivotX += frame.x * scale;
                         this._pivotY += frame.y * scale;
                     }

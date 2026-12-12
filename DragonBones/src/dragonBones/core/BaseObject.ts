@@ -43,16 +43,15 @@ namespace dragonBones {
             const classType = String(object.constructor);
             const maxCount = classType in BaseObject._maxCountMap ? BaseObject._maxCountMap[classType] : BaseObject._defaultMaxCount;
             const pool = BaseObject._poolsMap[classType] = BaseObject._poolsMap[classType] || [];
-            if (pool.length < maxCount) {
-                if (!object._isInPool) {
-                    object._isInPool = true;
+            if (!object._isInPool) {
+                // Mark even when the pool is full and the instance is
+                // discarded, so a repeated returnToPool() stays a no-op
+                // instead of clearing a live (re-borrowed) object again.
+                object._isInPool = true;
+
+                if (pool.length < maxCount) {
                     pool.push(object);
                 }
-                else {
-                    console.warn("The object is already in the pool.");
-                }
-            }
-            else {
             }
         }
 
@@ -179,6 +178,10 @@ namespace dragonBones {
          * @language zh_CN
          */
         public returnToPool(): void {
+            if (this._isInPool) { // Idempotent: double dispose is safe.
+                return;
+            }
+
             this._onClear();
             BaseObject._returnObject(this);
         }
