@@ -3,7 +3,7 @@
   "version": "5.6.2",
   "main": "",
   "scripts": {
-    "start": "npm --prefix ../../8.x run build:full && tsc && copyfiles -u 3 -s ../../8.x/out/* libs/dragonBones/ && anywhere",
+    "start": "npm --prefix ../../8.x run build:full && tsc && copyfiles -u 4 -s ../../8.x/out/* libs/dragonBones/ && anywhere",
     "build": "tsc"
   },
   "devDependencies": {

@@ -9,10 +9,13 @@
     "outDir": "./out",
     "declaration": false,
     "noUnusedParameters": false,
-    "strictNullChecks": false
+    "strictNullChecks": false,
+    "types": [
+      "three"
+    ]
   },
-	"exclude": [
-		"node_modules",
-		"out"
-	]
+  "exclude": [
+    "node_modules",
+    "out"
+  ]
 }

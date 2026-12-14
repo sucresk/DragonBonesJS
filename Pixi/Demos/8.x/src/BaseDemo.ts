@@ -4,13 +4,12 @@ abstract class BaseDemo {
     // protected readonly _renderer = new PIXI.Renderer({width:1136, height:640});
     protected readonly _background: PIXI.Sprite = new PIXI.Sprite(PIXI.Texture.EMPTY);
     protected readonly _resources: string[] = [];
-    protected _pixiResources: dragonBones.Map<PIXI.loaders.Resource>;
+    protected _pixiResources: dragonBones.Map<any>;
     protected armatureContainer: PIXI.Container = new PIXI.Container();
 
     public app: PIXI.Application;
     public constructor() {
         this.app = new PIXI.Application();
-        PIXI.sayHello('dragonbones_v5.x')
         this.init();
     }
 
@@ -20,7 +19,7 @@ abstract class BaseDemo {
         this._resources.push(BaseDemo.BACKGROUND_URL);
         document.body.appendChild(this.app.canvas);
         // 初始化一下dbbin的loader parser；
-        const factory = dragonBones.PixiFactory.factory;
+        void dragonBones.PixiFactory.factory;
         setTimeout(() => {
             this.armatureContainer.x = this.stageWidth * 0.5;
             this.armatureContainer.y = this.stageHeight * 0.5;

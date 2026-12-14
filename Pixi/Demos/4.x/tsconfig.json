@@ -7,8 +7,13 @@
     "noUnusedParameters": false,
     "strictNullChecks": false
   },
-	"exclude": [
-		"node_modules",
-		"out"
-	]
+  "exclude": [
+    "node_modules",
+    "out"
+  ],
+  "include": [
+    "src",
+    "libs/dragonBones/dragonBones.d.ts",
+    "../../4.x/libs/pixi.js.d.ts"
+  ]
 }

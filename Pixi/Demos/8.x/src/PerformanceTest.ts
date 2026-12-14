@@ -32,7 +32,7 @@ class PerformanceTest extends BaseDemo {
         this._updateText();
     }
 
-    private _enterFrameHandler(deltaTime: number): void {
+    private _enterFrameHandler(_ticker: PIXI.Ticker): void {
         if (this._addingArmature) {
             for (let i = 0; i < 10; ++i) {
                 this._addArmature();
@@ -52,7 +52,7 @@ class PerformanceTest extends BaseDemo {
         }
     }
 
-    private _touchHandler(event: PIXI.interaction.InteractionEvent): void {
+    private _touchHandler(event: PIXI.FederatedPointerEvent): void {
         switch (event.type) {
             case "touchstart":
             case "mousedown":

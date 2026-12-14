@@ -34,7 +34,7 @@ class ReplaceSlotDisplay extends BaseDemo {
         this.addChild(this._armatureDisplay);
         //
         this.interactive = true;
-        const touchHandler = (event: PIXI.interaction.InteractionEvent) => {
+        const touchHandler = (event: PIXI.FederatedPointerEvent) => {
             const localX = event.data.global.x - this.x;
             if (localX < -150.0) {
                 this._replaceDisplay(-1);

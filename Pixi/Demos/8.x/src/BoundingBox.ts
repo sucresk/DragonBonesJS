@@ -66,7 +66,7 @@ class BoundingBox extends BaseDemo {
         this.createText("Touch to drag bounding box tester.");
     }
 
-    private _enterFrameHandler(deltaTime: number): void { // Make sure game update before dragonBones update.
+    private _enterFrameHandler(_ticker: PIXI.Ticker): void { // Make sure game update before dragonBones update.
         this._helpPointA.set(this._targetA.x, this._targetA.y);
         this._helpPointB.set(this._targetB.x, this._targetB.y);
         this._armatureDisplay.toLocal(this._helpPointA, this._boundingBoxTester, this._helpPointA);

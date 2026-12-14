@@ -57,7 +57,7 @@ namespace coreElement {
             this._player = new Mecha();
         }
 
-        private _touchHandler(event: PIXI.interaction.InteractionEvent): void {
+        private _touchHandler(event: PIXI.FederatedPointerEvent): void {
             this._player.aim(event.global.x - this.x, event.global.y - this.y);
 
             if (event.type === 'touchstart' || event.type === 'mousedown' || event.type === 'pointerdown') {
@@ -115,7 +115,7 @@ namespace coreElement {
             }
         }
 
-        private _enterFrameHandler(deltaTime: number): void { // Make sure game update before dragonBones update.
+        private _enterFrameHandler(_ticker: PIXI.Ticker): void { // Make sure game update before dragonBones update.
             if (this._player) {
                 this._player.update();
             }

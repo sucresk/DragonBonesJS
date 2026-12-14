@@ -28,7 +28,7 @@ class InverseKinematics extends BaseDemo {
     protected _onStart(): void {
         //
         this.interactive = true;
-        const touchHandler = (event: PIXI.interaction.InteractionEvent) => {
+        const touchHandler = (event: PIXI.FederatedPointerEvent) => {
             this._target.x = event.global.x - this.x;
             this._target.y = event.global.y - this.y;
         };
@@ -68,7 +68,7 @@ class InverseKinematics extends BaseDemo {
         this.createText("Touch to drag circle to modify IK bones.");
     }
 
-    private _enterFrameHandler(deltaTime: number): void { // Make sure game update before dragonBones update.
+    private _enterFrameHandler(_ticker: PIXI.Ticker): void { // Make sure game update before dragonBones update.
         this._updateAim();
         this._updateFoot();
     }

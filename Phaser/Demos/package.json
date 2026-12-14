@@ -3,12 +3,12 @@
   "version": "5.6.2",
   "main": "",
   "scripts": {
-    "start": "tsc && npm run copyVer3 && anywhere",
+    "start": "npm run upgrade && tsc && anywhere",
     "copyVer3": "copyfiles -u 3 ../3.x/out/* libs/dragonBones/",
-    "upgradeA": "cd .. && cd 2.x && npm run build && cd .. && cd Demos",
-    "upgradeB": "copyfiles -u 3 ../2.x/out/* libs/dragonBones/",
+    "upgradeA": "cd .. && cd 3.x && npm run build && cd .. && cd Demos",
+    "upgradeB": "copyfiles -u 3 ../3.x/out/* libs/dragonBones/",
     "upgrade": "npm run upgradeA && npm run upgradeB",
-    "build": "tsc"
+    "build": "npm run upgrade && tsc"
   },
   "devDependencies": {
     "anywhere": "^1.4.0",

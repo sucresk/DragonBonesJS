@@ -7,9 +7,14 @@
     "noUnusedParameters": false,
     "strictNullChecks": false
   },
-	"exclude": [
-		"node_modules",
-		"out",
-		"backup"
-	]
+  "exclude": [
+    "node_modules",
+    "out",
+    "backup"
+  ],
+  "include": [
+    "src",
+    "libs/dragonBones/dragonBones.d.ts",
+    "../1.x/libs/hilo.d.ts"
+  ]
 }
