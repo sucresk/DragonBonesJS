@@ -36,8 +36,10 @@ namespace dragonBones {
         private static _dragonBonesInstance: DragonBones = null as any;
         private static _factory: PixiFactory = null as any;
         private static _clockHandler(ticker: PIXI.Ticker): void {
-            const passedTime = ticker.deltaTime;
-            this._dragonBonesInstance.advanceTime(PIXI.Ticker.shared.elapsedMS * passedTime * 0.001);
+            // deltaMS is the real elapsed frame time. Multiplying it by
+            // deltaTime (a frame-rate ratio) would square the frame time:
+            // the lower the FPS, the faster animations would run.
+            this._dragonBonesInstance.advanceTime(ticker.deltaMS * 0.001);
         }
 
         /*
