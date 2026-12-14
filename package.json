@@ -38,7 +38,9 @@
     "typecheck": "npx tsc -p DragonBones --noEmit && npx tsc -p Pixi/8.x --noEmit && npx tsc -p Pixi/7.x --noEmit && npx tsc -p Pixi/5.x --noEmit && npx tsc -p Pixi/4.x --noEmit && npx tsc -p Cocos/1.x --noEmit && npx tsc -p Egret/4.x --noEmit && npx tsc -p Phaser/3.x --noEmit && npx tsc -p Phaser/2.x --noEmit && npx tsc -p Hilo/1.x --noEmit && npx tsc -p ThreeJS/Current --noEmit",
     "build:pixi8:full": "npm --prefix Pixi/8.x run build:full",
     "build:pixi7": "npm --prefix Pixi/7.x run build",
-    "build:pixi7:full": "npm --prefix Pixi/7.x run build:full"
+    "build:pixi7:full": "npm --prefix Pixi/7.x run build:full",
+    "test": "node tests/smoke.js",
+    "size": "node scripts/bundle-size.js"
   },
   "dependencies": {
     "typescript": "^5.8.3",

@@ -685,3 +685,39 @@ ParticleContainer 与矢量 Graphics。
 声明（约 7 KB），不 vendor 官方全量声明（约 940 KB）；应用项目需要
 完整类型时用官方 pixi.js 包类型。构建：根目录 `build:pixi7` /
 `build:pixi7:full`，已纳入 `build:all` 与 `typecheck`。
+
+## CI（2026-12-13 新增）
+
+`.github/workflows/ci.yml`：push 到 master 与所有 pull_request 触发，
+ubuntu + Node 20。步骤：装根依赖 → 装 ThreeJS 子项目依赖
+（其 tsconfig 引用 `./node_modules/@types/three`，必须单独装；
+其他子项目的 tsc/uglifyjs 由 npm 从根 `node_modules/.bin` 解析）→
+`npm run typecheck`（全部 runtime）→ `npm run build:all` →
+`npm test`（`tests/smoke.js` 冒烟：PIXI 桩加载 Pixi 7/8 完整版与
+标准版产物，解析粒子演示数据、无渲染构建骨架、advanceTime、
+粒子同种子确定性、标准版解析粒子数据不崩溃）→
+`npm run size`（`scripts/bundle-size.js` 输出 Pixi 7/8 标准版/完整版
+min+gzip，gzip 超预算 CI 失败）。
+
+本地复现（与 CI 相同顺序）：
+
+```bash
+npm install --ignore-scripts
+npm --prefix ThreeJS/Current install --ignore-scripts
+npm run typecheck
+npm run build:all
+npm test
+npm run size
+```
+
+不提交 `package-lock.json`：根依赖实际只有 typescript 与 uglify-js
+参与构建，其余是旧 `builds/` 工具链的遗留依赖，锁文件会把这批
+老依赖的完整树钉进仓库且体积大；版本范围已在 package.json 约束，
+CI 每次按范围解析。代价是 setup-node 无 lock 可做 npm cache，
+但安装量小（约 200 包），可接受。将来清理旧工具链依赖后再评估
+提交 lock + 开 cache。
+
+体积预算在 `scripts/bundle-size.js` 的 `BUNDLES` 里（2026-12 实测
+gzip 标准版约 52.0 KB、完整版约 56.5 KB，预算留约 12% 余量）。
+正常功能增长需要调预算时，在同一 PR 里改预算并在 PR 说明里写明
+增长原因，不要单独放宽。
