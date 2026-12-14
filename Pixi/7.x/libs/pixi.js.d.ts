@@ -196,6 +196,7 @@ declare namespace PIXI {
 
     class Ticker {
         deltaTime: number;
+        deltaMS: number;
         elapsedMS: number;
         add(fn: (ticker: Ticker) => void, context?: any): this;
         static readonly shared: Ticker;
