@@ -43,7 +43,7 @@ class MultiTextureAltas extends BaseDemo {
         this.addChild(this._armatureDisplayD);
         //
         this.interactive = true;
-        const touchHandler = (event: PIXI.interaction.InteractionEvent) => {
+        const touchHandler = (event: PIXI.FederatedPointerEvent) => {
             this._changeAnimation();
         };
         this.addListener("touchstart", touchHandler, this);

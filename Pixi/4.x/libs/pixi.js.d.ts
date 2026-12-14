@@ -33,6 +33,8 @@ declare namespace PIXI {
         name: string | null;
         parent: Container;
         position: ObservablePoint;
+        pivot: ObservablePoint;
+        anchor: ObservablePoint;
         scale: ObservablePoint;
         skew: ObservablePoint;
         x: number;
@@ -41,6 +43,12 @@ declare namespace PIXI {
         alpha: number;
         visible: boolean;
         blendMode: number;
+        interactive: boolean;
+        buttonMode: boolean;
+        width: number;
+        height: number;
+        toLocal(position: Point, from?: DisplayObject, point?: Point): Point;
+        toGlobal(position: Point, point?: Point): Point;
         setTransform(x?: number, y?: number, scaleX?: number, scaleY?: number, rotation?: number, skewX?: number, skewY?: number, pivotX?: number, pivotY?: number): void;
         destroy(options?: boolean | { children?: boolean; texture?: boolean; baseTexture?: boolean }): void;
         emit(event: string | symbol, ...args: any[]): boolean;
@@ -95,6 +103,9 @@ declare namespace PIXI {
     }
 
     class Texture {
+        static EMPTY: Texture;
+        width: number;
+        height: number;
         constructor(baseTexture: BaseTexture, frame?: Rectangle, orig?: Rectangle, trim?: Rectangle, rotate?: number);
         baseTexture: BaseTexture;
         destroy(destroyBase?: boolean): void;
@@ -125,4 +136,54 @@ declare namespace PIXI {
             indexDirty: number;
         }
     }
+
+    class Point {
+        constructor(x?: number, y?: number);
+        x: number;
+        y: number;
+        set(x?: number, y?: number): void;
+    }
+
+    class Text extends Sprite {
+        constructor(text?: string, style?: any);
+        text: string;
+        style: any;
+    }
+
+    class WebGLRenderer {
+        constructor(width?: number, height?: number, options?: any);
+        width: number;
+        height: number;
+        backgroundColor: number;
+        view: HTMLCanvasElement;
+        render(displayObject: DisplayObject): void;
+    }
+
+    namespace interaction {
+        class InteractionEvent {
+            target: DisplayObject;
+            data: {
+                global: Point;
+                [key: string]: any;
+            };
+            [key: string]: any;
+        }
+    }
+
+    namespace loaders {
+        class Resource {
+            static LOAD_TYPE: { XHR: number; [key: string]: number };
+            static XHR_RESPONSE_TYPE: { BUFFER: string; [key: string]: string };
+            texture: Texture;
+            data: any;
+            [key: string]: any;
+        }
+        class Loader {
+            add(name: string, url: string, options?: any): Loader;
+            once(event: string, fn: Function, context?: any): Loader;
+            load(): void;
+        }
+    }
+
+    const loader: loaders.Loader;
 }

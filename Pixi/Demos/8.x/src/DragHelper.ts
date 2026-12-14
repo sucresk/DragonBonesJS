@@ -4,13 +4,13 @@ class DragHelper {
         return DragHelper._instance;
     }
 
-    public stage: PIXI.DisplayObject;
+    public stage: PIXI.Container;
 
     private readonly _helpPoint: PIXI.Point = new PIXI.Point();
     private readonly _dragOffset: PIXI.Point = new PIXI.Point();
-    private _dragDisplayObject: PIXI.DisplayObject | null = null;
+    private _dragDisplayObject: PIXI.Container | null = null;
 
-    public enableDrag(displayObject: PIXI.DisplayObject): void {
+    public enableDrag(displayObject: PIXI.Container): void {
         displayObject.interactive = true;
         displayObject.addListener("touchstart", this._dragHandler, this);
         displayObject.addListener("touchend", this._dragHandler, this);
@@ -18,14 +18,14 @@ class DragHelper {
         displayObject.addListener("mouseup", this._dragHandler, this);
     }
 
-    public disableDrag(displayObject: PIXI.DisplayObject): void {
+    public disableDrag(displayObject: PIXI.Container): void {
         displayObject.removeListener("touchstart", this._dragHandler, this);
         displayObject.removeListener("touchend", this._dragHandler, this);
         displayObject.removeListener("mousedown", this._dragHandler, this);
         displayObject.removeListener("mouseup", this._dragHandler, this);
     }
 
-    private _dragHandler(event: PIXI.interaction.InteractionEvent): void {
+    private _dragHandler(event: PIXI.FederatedPointerEvent): void {
         switch (event.type) {
             case "touchstart":
             case "mousedown":
@@ -34,7 +34,7 @@ class DragHelper {
                     return;
                 }
 
-                this._dragDisplayObject = event.target as PIXI.DisplayObject;
+                this._dragDisplayObject = event.target as PIXI.Container;
                 const armatureDisplay = this._dragDisplayObject.parent as dragonBones.PixiArmatureDisplay;
                 const bone = armatureDisplay.armature.getBoneByDisplay(this._dragDisplayObject);
 

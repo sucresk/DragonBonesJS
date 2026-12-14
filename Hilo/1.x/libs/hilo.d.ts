@@ -34,6 +34,7 @@ declare namespace Hilo {
         alpha: number;
         visible: boolean;
         tint: number;
+        addTo(container: Container, index?: number): View;
         fire(type: string, detail?: any): View;
         on(type: string, listener: (event: any) => void, capture?: boolean): View;
         off(type: string, listener?: (event: any) => void): View;
@@ -52,4 +53,30 @@ declare namespace Hilo {
         constructor(properties?: ViewProperties & { image?: HTMLImageElement; rect?: number[] });
         setImage(image: HTMLImageElement, rect?: number[]): Bitmap;
     }
+
+    class Stage extends Container {
+        constructor(properties?: ViewProperties & { renderType?: string; container?: HTMLElement | null });
+        viewport: { width: number; height: number; [key: string]: any };
+        enableDOMEvent(types: string[], useCapture?: boolean): void;
+    }
+
+    class Ticker {
+        constructor(fps?: number);
+        addTick(target: any): void;
+        start(paused?: boolean): void;
+        stop(): void;
+    }
+
+    class Text extends View {
+        constructor(properties?: ViewProperties & { font?: string; text?: string; color?: string });
+        text: string;
+    }
+
+    class EventObject {
+        constructor(type: string, detail?: any);
+        type: string;
+        detail: any;
+    }
+
+    const event: { [key: string]: string };
 }

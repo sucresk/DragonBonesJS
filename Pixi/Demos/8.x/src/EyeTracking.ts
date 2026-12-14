@@ -57,7 +57,7 @@ class EyeTracking extends BaseDemo {
         PIXI.Ticker.shared.add(this._enterFrameHandler, this);
     }
 
-    private _touchHandler(event: PIXI.interaction.InteractionEvent): void {
+    private _touchHandler(event: PIXI.FederatedPointerEvent): void {
         this._setTarget(event.global.x, event.global.y);
     }
 
@@ -66,7 +66,7 @@ class EyeTracking extends BaseDemo {
         this._target.y += ((y - this.y - this._armatureDisplay.y) / this._scale - this._target.y) * 0.3;
     }
 
-    protected _enterFrameHandler(deltaTime: number): void {
+    protected _enterFrameHandler(_ticker: PIXI.Ticker): void {
         const armature = this._armatureDisplay.armature;
         const animation = this._armatureDisplay.animation;
         const canvas = armature.armatureData.canvas;

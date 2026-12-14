@@ -4,12 +4,12 @@
   "main": "",
   "scripts": {
     "build": "tsc && uglifyjs ./out/dragonBones.js -o ./out/dragonBones.min.js -m",
-    "build-egret": "cd .. && cd Egret && cd 4.x && npm run build && cd .. && cd .. && cd DragonBones",
-    "build-pixi": "cd .. && cd Pixi && cd 4.x && npm run build && cd .. && cd Demos && tsc && cd .. && cd .. && cd DragonBones",
-    "build-phaser": "cd .. && cd Phaser && cd 2.x && npm run build && cd .. && cd Demos && tsc && cd .. && cd .. && cd DragonBones",
-    "build-hilo": "cd .. && cd Hilo && cd 1.x && npm run build && cd .. && cd Demos && tsc && cd .. && cd .. && cd DragonBones",
-    "build-cocos": "cd .. && cd Cocos && cd 1.x && npm run build && cd .. && cd .. && cd DragonBones",
-    "build-all": "npm run build-egret && npm run build-pixi && npm run build-phaser && npm run build-hilo && npm run build-cocos"
+    "build-pixi7": "npm --prefix .. run build:pixi7",
+    "build-pixi7-full": "npm --prefix .. run build:pixi7:full",
+    "build-pixi8": "npm --prefix .. run build:pixi8",
+    "build-pixi8-full": "npm --prefix .. run build:pixi8:full",
+    "build-pixi": "npm run build-pixi7-full && npm run build-pixi8-full",
+    "build-all": "npm --prefix .. run build:all"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

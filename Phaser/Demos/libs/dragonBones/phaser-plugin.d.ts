@@ -1,6 +1,10 @@
 // Extends phaser declaration
 
 declare namespace Phaser {
+  interface Scene {
+    dragonbone: dragonBones.phaser.plugin.DragonBonesScenePlugin;
+  }
+
   namespace Loader {
     interface LoaderPlugin {
       dragonbone: (dragonbonesName: string | object,
