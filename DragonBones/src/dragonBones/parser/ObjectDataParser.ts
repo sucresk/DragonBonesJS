@@ -710,9 +710,12 @@ namespace dragonBones {
             constraint.pathSlot = target;
             constraint.pathDisplayData = targetDisplay;
             constraint.target = target.parent;
-            constraint.positionMode = DataParser._getPositionMode(ObjectDataParser._getString(rawData, DataParser.POSITION_MODE, ""));
-            constraint.spacingMode = DataParser._getSpacingMode(ObjectDataParser._getString(rawData, DataParser.SPACING_MODE, ""));
-            constraint.rotateMode = DataParser._getRotateMode(ObjectDataParser._getString(rawData, DataParser.ROTATE_MODE, ""));
+            constraint.positionMode = DataParser._getPositionMode(
+                DataParser.POSITION_MODE in rawData ? rawData[DataParser.POSITION_MODE] : PositionMode.Fixed);
+            constraint.spacingMode = DataParser._getSpacingMode(
+                DataParser.SPACING_MODE in rawData ? rawData[DataParser.SPACING_MODE] : SpacingMode.Fixed);
+            constraint.rotateMode = DataParser._getRotateMode(
+                DataParser.ROTATE_MODE in rawData ? rawData[DataParser.ROTATE_MODE] : RotateMode.Tangent);
             constraint.position = ObjectDataParser._getNumber(rawData, DataParser.POSITION, 0);
             constraint.spacing = ObjectDataParser._getNumber(rawData, DataParser.SPACING, 0);
             constraint.rotateOffset = ObjectDataParser._getNumber(rawData, DataParser.ROTATE_OFFSET, 0);

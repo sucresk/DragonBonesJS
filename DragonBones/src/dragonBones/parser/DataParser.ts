@@ -239,12 +239,15 @@ namespace dragonBones {
             }
         }
 
-        protected static _getPositionMode(value: string): PositionMode {
-            switch (value.toLocaleLowerCase()) {
+        protected static _getPositionMode(value: any): PositionMode {
+            // 6.0 exports numeric enum values; older data may use names.
+            switch (String(value).toLocaleLowerCase()) {
                 case "percent":
+                case String(PositionMode.Percent):
                     return PositionMode.Percent;
 
                 case "fixed":
+                case String(PositionMode.Fixed):
                     return PositionMode.Fixed;
 
                 default:
@@ -252,15 +255,18 @@ namespace dragonBones {
             }
         }
 
-        protected static _getSpacingMode(value: string): SpacingMode {
-            switch (value.toLocaleLowerCase()) {
+        protected static _getSpacingMode(value: any): SpacingMode {
+            switch (String(value).toLocaleLowerCase()) {
                 case "length":
+                case String(SpacingMode.Length):
                     return SpacingMode.Length;
 
                 case "percent":
+                case String(SpacingMode.Percent):
                     return SpacingMode.Percent;
 
                 case "fixed":
+                case String(SpacingMode.Fixed):
                     return SpacingMode.Fixed;
 
                 default:
@@ -268,22 +274,24 @@ namespace dragonBones {
             }
         }
 
-        protected static _getRotateMode(value: string): RotateMode {
-            switch (value.toLocaleLowerCase()) {
+        protected static _getRotateMode(value: any): RotateMode {
+            switch (String(value).toLocaleLowerCase()) {
                 case "tangent":
+                case String(RotateMode.Tangent):
                     return RotateMode.Tangent;
 
                 case "chain":
+                case String(RotateMode.Chain):
                     return RotateMode.Chain;
 
                 case "chainscale":
+                case "chain scale":
+                case String(RotateMode.ChainScale):
                     return RotateMode.ChainScale;
 
                 case "snip":
                 case "fit":
-                case "3":
-                    // 6.0.2 wrote `case RotateMode.Snip:` (a number) in this
-                    // string switch, so the fit mode could never be parsed.
+                case String(RotateMode.Snip):
                     return RotateMode.Snip;
 
                 default:

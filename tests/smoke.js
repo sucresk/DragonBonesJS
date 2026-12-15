@@ -11,6 +11,7 @@ const vm = require("vm");
 
 const ROOT = path.join(__dirname, "..");
 const DEMO_JSON = path.join(ROOT, "Pixi/Demos/8.x/resource/particle_demo_ske.json");
+const VERSION6_JSON = path.join(ROOT, "Pixi/Demos/resource/version6/version6_ske.json");
 
 let passed = 0;
 let failed = 0;
@@ -71,7 +72,7 @@ function readDemoData() {
 }
 
 // Headless factory: no display objects, core logic only.
-function buildArmature(db, rawData) {
+function buildArmature(db, rawData, armatureName = "mage") {
   // TextureAtlasData.toString() is abstract (throws); pool keying needs a
   // concrete subclass, same as PixiTextureAtlasData in the Pixi runtimes.
   class HeadlessTextureAtlasData extends db.TextureAtlasData {
@@ -133,7 +134,7 @@ function buildArmature(db, rawData) {
   }
   const factory = new HeadlessFactory();
   const data = factory.parseDragonBonesData(rawData);
-  const armature = factory.buildArmature("mage");
+  const armature = factory.buildArmature(armatureName);
   return { factory, data, armature };
 }
 
@@ -175,6 +176,40 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
 
   armature.dispose();
   data.returnToPool();
+
+  // version6 path constraint: numeric modes (percent/length/fit) and a
+  // parent-child fit chain. Regression test for fit scale compounding
+  // down the chain (previously 2.4x -> 6.7x -> 16.5x -> 93x).
+  const version6 = buildArmature(
+    db,
+    JSON.parse(fs.readFileSync(VERSION6_JSON, "utf8")),
+    "pathConsArm"
+  );
+  const pathConstraint = version6.data.getArmature("pathConsArm").constraints["slot_path_con"];
+  check(
+    label + " version6 path modes parsed",
+    pathConstraint.positionMode === 1 &&
+      pathConstraint.spacingMode === 0 &&
+      pathConstraint.rotateMode === 3
+  );
+  let pathMaxScale = 0;
+  for (const animation of ["position", "gap", "weight"]) {
+    version6.armature.animation.play(animation);
+    for (let i = 0; i < 240; i++) {
+      version6.armature.advanceTime(1 / 60);
+      for (const bone of version6.armature.getBones()) {
+        const matrix = bone.globalTransformMatrix;
+        pathMaxScale = Math.max(
+          pathMaxScale,
+          Math.hypot(matrix.a, matrix.b),
+          Math.hypot(matrix.c, matrix.d)
+        );
+      }
+    }
+  }
+  check(label + " version6 path fit scale does not compound", pathMaxScale > 1 && pathMaxScale < 4);
+  version6.armature.dispose();
+  version6.data.returnToPool();
 }
 
 // --- standard builds: particle data parses without crashing, no simulation ---

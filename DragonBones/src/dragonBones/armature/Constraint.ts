@@ -944,7 +944,6 @@ namespace dragonBones {
 
         private _spaces: Array<number> = [];
         private _positions: Array<number> = [];
-        private _boneLengths: Array<number> = [];
 
         private _pathGlobalVertices: Array<number> = [];
 
@@ -972,7 +971,6 @@ namespace dragonBones {
 
             this._spaces.length = 0;
             this._positions.length = 0;
-            this._boneLengths.length = 0;
 
             this._pathGlobalVertices.length = 0;
         }
@@ -1097,57 +1095,41 @@ namespace dragonBones {
             const curveCount = isClosed ? pointCount : pointCount - 1;
             const curveVertices: Array<number> = [0, 0, 0, 0, 0, 0, 0, 0];
 
-            // Cumulative curve lengths. constantSpeed maps distance through a
-            // sampled arc-length table; otherwise the exported curveLengths
-            // (cumulative) are used and t is linear inside each curve, which
-            // is the classic non-constant-speed behaviour.
+            // Measure the current global curve instead of trusting the
+            // exported curveLengths. Those lengths do not reflect path
+            // deformation or parent scale, and closed-path exports can
+            // contain cumulative lengths that do not match the vertices
+            // (version6 exports 1844.6 for a 2934.4-long path). Using them
+            // makes a nominal bone-length interval jump several bone
+            // lengths along the curve. constantSpeed maps distance through
+            // the sampled arc-length table; otherwise t is linear inside
+            // each curve, preserving the non-constant-speed behaviour.
             const segmentsPerCurve = 20;
             const segmentLengths: Array<number> = [];
             const lengths: Array<number> = [];
-            const useExportedLengths = !pathDisplayData.constantSpeed &&
-                pathDisplayData.curveLengths.length >= curveCount &&
-                pathDisplayData.curveLengths[curveCount - 1] > 0.0;
-
-            if (useExportedLengths) {
-                let cumulative = 0.0;
-                let isCumulative = true;
-                for (let i = 1; i < curveCount; i++) {
-                    if (pathDisplayData.curveLengths[i] < pathDisplayData.curveLengths[i - 1]) {
-                        isCumulative = false;
-                        break;
-                    }
+            let cumulative = 0.0;
+            for (let curve = 0; curve < curveCount; curve++) {
+                this._curveVertices(curve, pointCount, curveVertices);
+                let prevX = curveVertices[0];
+                let prevY = curveVertices[1];
+                for (let segment = 1; segment <= segmentsPerCurve; segment++) {
+                    const t = segment / segmentsPerCurve;
+                    const mt = 1.0 - t;
+                    const a = mt * mt * mt;
+                    const b = mt * mt * t * 3.0;
+                    const c = mt * t * t * 3.0;
+                    const d = t * t * t;
+                    const x = a * curveVertices[0] + b * curveVertices[2] + c * curveVertices[4] + d * curveVertices[6];
+                    const y = a * curveVertices[1] + b * curveVertices[3] + c * curveVertices[5] + d * curveVertices[7];
+                    const dx = x - prevX;
+                    const dy = y - prevY;
+                    cumulative += Math.sqrt(dx * dx + dy * dy);
+                    segmentLengths.push(cumulative);
+                    prevX = x;
+                    prevY = y;
                 }
 
-                for (let i = 0; i < curveCount; i++) {
-                    cumulative = isCumulative ? pathDisplayData.curveLengths[i] : cumulative + pathDisplayData.curveLengths[i];
-                    lengths.push(cumulative);
-                }
-            }
-            else {
-                let cumulative = 0.0;
-                for (let curve = 0; curve < curveCount; curve++) {
-                    this._curveVertices(curve, pointCount, curveVertices);
-                    let prevX = curveVertices[0];
-                    let prevY = curveVertices[1];
-                    for (let segment = 1; segment <= segmentsPerCurve; segment++) {
-                        const t = segment / segmentsPerCurve;
-                        const mt = 1.0 - t;
-                        const a = mt * mt * mt;
-                        const b = mt * mt * t * 3.0;
-                        const c = mt * t * t * 3.0;
-                        const d = t * t * t;
-                        const x = a * curveVertices[0] + b * curveVertices[2] + c * curveVertices[4] + d * curveVertices[6];
-                        const y = a * curveVertices[1] + b * curveVertices[3] + c * curveVertices[5] + d * curveVertices[7];
-                        const dx = x - prevX;
-                        const dy = y - prevY;
-                        cumulative += Math.sqrt(dx * dx + dy * dy);
-                        segmentLengths.push(cumulative);
-                        prevX = x;
-                        prevY = y;
-                    }
-
-                    lengths.push(cumulative);
-                }
+                lengths.push(cumulative);
             }
 
             const pathLength = lengths[curveCount - 1];
@@ -1223,7 +1205,7 @@ namespace dragonBones {
                 const localDistance = distance - prevLength;
                 let t = curveLength > 0.0 ? localDistance / curveLength : 0.0;
 
-                if (!useExportedLengths && curveLength > 0.0) {
+                if (pathDisplayData.constantSpeed && curveLength > 0.0) {
                     // Map arc length to t through the sampled table.
                     const base = curve * segmentsPerCurve;
                     let segment = 0;
@@ -1306,10 +1288,6 @@ namespace dragonBones {
                 }
             }
 
-            if (data.rotateMode === RotateMode.ChainScale || data.rotateMode === RotateMode.Snip) {
-                this._boneLengths.length = this._bones.length;
-            }
-
             this._root._hasConstraint = true;
         }
 
@@ -1365,6 +1343,10 @@ namespace dragonBones {
             if (isChainScaleMode || isLengthMode) {
                 for (let i = 0, l = spacesCount - 1; i < l; i++) {
                     const bone = bones[i];
+                    // Recompute from the unconstrained pose in chain order.
+                    // Measuring last frame's fit-scaled matrix would feed
+                    // that scale back into this frame's spacing.
+                    bone.forceUpdateTransform();
                     bone.updateByConstraint();
                     const boneLength = bone._boneData.length;
                     const matrix = bone.globalTransformMatrix;
@@ -1372,10 +1354,6 @@ namespace dragonBones {
                     const y = boneLength * matrix.b;
 
                     const len = Math.sqrt(x * x + y * y);
-                    if (isChainScaleMode) {
-                        this._boneLengths[i] = len;
-                    }
-
                     spaces[i + 1] = boneLength > 0.0 ? (boneLength + spacing) * len / boneLength : spacing;
                 }
             }
@@ -1428,7 +1406,15 @@ namespace dragonBones {
                 const y = p + 1 < positions.length ? positions[p + 1] : boneY;
                 const dx = x - boneX, dy = y - boneY;
                 if (isChainScaleMode) {
-                    const length = this._boneLengths[i];
+                    // Measure after forceUpdateTransform(), when a child
+                    // bone has already inherited its parent's fit scale.
+                    // Using the pre-constraint length here multiplies the
+                    // parent scale into every child again (version6 grew
+                    // 2.4x -> 6.7x -> 16.5x -> ... down the chain).
+                    const boneLength = bone._boneData.length;
+                    const lengthX = boneLength * matrix.a;
+                    const lengthY = boneLength * matrix.b;
+                    const length = Math.sqrt(lengthX * lengthX + lengthY * lengthY);
                     if (length > 0.0) {
                         const s = (Math.sqrt(dx * dx + dy * dy) / length - 1.0) * rotateWeight + 1.0;
                         matrix.a *= s;
