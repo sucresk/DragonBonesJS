@@ -40,3 +40,22 @@ It needs the **full build** `dragonBones.full.js` (the standard
 runtime into `libs/dragonBones/` and serves the page; `index.html`
 loads the full build and starts `ParticleDemo` by default
 (switch demos by uncommenting another line).
+
+## DragonBones Player
+`player.html` is a local player for trying exported data without writing
+loading code. After `npm run start`, open `player.html` (or
+`index.html?demo=player`) and drop or select:
+
+* a skeleton `.json` or `.dbbin`
+* its texture atlas `_tex.json`
+* the atlas image(s), usually `_tex.png`
+
+A whole export folder can be dropped or selected. Files can also be added
+one by one; dropping a skeleton alone keeps the current atlas files, which
+makes it easy to compare JSON and DBBIN exports of the same character.
+Dropping a skeleton together with atlas files starts a new data set.
+
+The player supports armature and animation selection, play / pause / stop /
+restart, looping, playback speed, progress scrubbing, fit / 100% view,
+pan and zoom, background switching, and bone debug drawing. It uses the
+full runtime build, so particle displays render too.
