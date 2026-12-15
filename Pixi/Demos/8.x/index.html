@@ -26,11 +26,16 @@
     <script src="./out/EyeTracking.js"></script>
     <script src="./out/PerformanceTest.js"></script>
     <script src="./out/ParticleDemo.js"></script>
+    <script src="./out/PlayerDemo.js"></script>
 </head>
 
 <body>
     <script>
-        new ParticleDemo();
+        if (new URLSearchParams(window.location.search).get("demo") === "player") {
+            new PlayerDemo();
+        } else {
+            new ParticleDemo();
+        }
         // new HelloDragonBones();
         // new AnimationBase();
         // new DragonBonesEvent();
