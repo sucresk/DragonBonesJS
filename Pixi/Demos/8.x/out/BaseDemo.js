@@ -16,7 +16,6 @@ class BaseDemo {
         this._resources = [];
         this.armatureContainer = new PIXI.Container();
         this.app = new PIXI.Application();
-        PIXI.sayHello('dragonbones_v5.x');
         this.init();
     }
     init() {
@@ -25,7 +24,7 @@ class BaseDemo {
             this._resources.push(BaseDemo.BACKGROUND_URL);
             document.body.appendChild(this.app.canvas);
             // 初始化一下dbbin的loader parser；
-            const factory = dragonBones.PixiFactory.factory;
+            void dragonBones.PixiFactory.factory;
             setTimeout(() => {
                 this.armatureContainer.x = this.stageWidth * 0.5;
                 this.armatureContainer.y = this.stageHeight * 0.5;
@@ -51,18 +50,20 @@ class BaseDemo {
             // Tolerate missing optional resources (e.g. background.png is
             // not in the repo): load what exists, skip what does not.
             this._pixiResources = {};
+            const missing = [];
             for (const resource of this._resources) {
                 try {
                     this._pixiResources[resource] = yield PIXI.Assets.load(resource);
                 }
                 catch (e) {
-                    console.warn("Resource not loaded:", resource);
+                    missing.push(resource);
+                    console.error("Demo resource failed to load:", resource);
                 }
             }
-            this._start();
+            this._start(missing);
         }));
     }
-    _start() {
+    _start(missing = []) {
         const background = this._pixiResources[BaseDemo.BACKGROUND_URL];
         if (background) {
             this._background.texture = background;
@@ -71,6 +72,14 @@ class BaseDemo {
             this.app.stage.addChild(this._background);
         }
         this.app.stage.addChild(this.armatureContainer);
+        const missingKey = missing.filter((resource) => resource !== BaseDemo.BACKGROUND_URL);
+        if (missingKey.length > 0) {
+            const message = "Missing demo resources:\n" + missingKey.join("\n") +
+                "\nRun npm run copy-resources (or npm run start) in Pixi/Demos/8.x.";
+            console.error(message);
+            this.createText(message);
+            return;
+        }
         this._onStart();
     }
     addChild(child) {

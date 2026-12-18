@@ -2833,7 +2833,10 @@ namespace dragonBones {
         }
 
         public parseDragonBonesData(rawData: any, scale: number = 1): DragonBonesData | null {
-            console.assert(rawData !== null && rawData !== undefined, "Data error.");
+            if (rawData === null || rawData === undefined || typeof rawData !== "object") {
+                console.error("parseDragonBonesData: data is empty. Check that the skeleton resource was loaded before parsing.");
+                return null;
+            }
 
             const version = ObjectDataParser._getString(rawData, DataParser.VERSION, "");
             const compatibleVersion = ObjectDataParser._getString(rawData, DataParser.COMPATIBLE_VERSION, "");
@@ -2922,7 +2925,10 @@ namespace dragonBones {
         }
 
         public parseTextureAtlasData(rawData: any, textureAtlasData: TextureAtlasData, scale: number = 1.0): boolean {
-            console.assert(rawData !== undefined);
+            if (rawData === undefined || (rawData !== null && typeof rawData !== "object")) {
+                console.error("parseTextureAtlasData: data is empty. Check that the texture atlas resource was loaded before parsing.");
+                return false;
+            }
 
             if (rawData === null) {
                 if (this._rawTextureAtlases === null || this._rawTextureAtlases.length === 0) {

@@ -465,6 +465,11 @@ namespace dragonBones {
          * @language zh_CN
          */
         public parseDragonBonesData(rawData: any, name: string | null = null, scale: number = 1.0): DragonBonesData | null {
+            if (rawData === null || rawData === undefined) {
+                console.error("parseDragonBonesData: data is empty. Check that the skeleton resource was loaded before parsing.");
+                return null;
+            }
+
             const dataParser = rawData instanceof ArrayBuffer ? BaseFactory._binaryParser : this._dataParser;
             const dragonBonesData = dataParser.parseDragonBonesData(rawData, scale);
 
@@ -515,6 +520,12 @@ namespace dragonBones {
          */
         public parseTextureAtlasData(rawData: any, textureAtlas: any, name: string | null = null, scale: number = 1.0): TextureAtlasData {
             const textureAtlasData = this._buildTextureAtlasData(null, null);
+
+            if (rawData === null || rawData === undefined) {
+                console.error("parseTextureAtlasData: data is empty. Check that the texture atlas resource was loaded before parsing.");
+                return textureAtlasData;
+            }
+
             this._dataParser.parseTextureAtlasData(rawData, textureAtlasData, scale);
             this._buildTextureAtlasData(textureAtlasData, textureAtlas || null);
             this.addTextureAtlasData(textureAtlasData, name);
