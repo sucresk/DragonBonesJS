@@ -30,6 +30,13 @@ namespace dragonBones {
         private _intArrayBuffer: Int16Array;
         private _frameArrayBuffer: Int16Array;
         private _timelineArrayBuffer: Uint16Array;
+        // Geometries kept in the header JSON (6.0 scheme A: shape/path
+        // geometry stays in the header, frame values stay binary). Their
+        // records are built in the object parser's scratch arrays and
+        // merged after the binary arrays once parsing finishes.
+        private readonly _headerGeometries: Array<GeometryData> = [];
+        private readonly _headerDeformDescriptors: Array<number> = [];
+        private _timelineConfigs: Map<any> = {};
 
         private _inRange(a: number, min: number, max: number): boolean {
             return min <= a && a <= max;
@@ -138,10 +145,17 @@ namespace dragonBones {
             return result;
         }
 
-        private _parseBinaryTimeline(type: TimelineType, offset: number, timelineData: TimelineData | null = null): TimelineData {
+        private _parseBinaryTimeline(type: TimelineType, offset: number, timelineData: TimelineData | null = null, rawConfig: any = null): TimelineData {
             const timeline = timelineData !== null ? timelineData : BaseObject.borrowObject(TimelineData);
             timeline.type = type;
             timeline.offset = offset;
+            // Independent timeline config (6.0): carried in the header JSON
+            // sidecar, keyed by kind/name/type. Absent in legacy data.
+            timeline.hasTimelineConfig = rawConfig !== null;
+            timeline.timeScale = rawConfig !== null ? ObjectDataParser._getNumber(rawConfig, DataParser.SCALE, 1.0) : 1.0;
+            timeline.timeOffset = rawConfig !== null ? ObjectDataParser._getNumber(rawConfig, DataParser.OFFSET, 0.0) : 0.0;
+            timeline.loop = rawConfig !== null ? ObjectDataParser._getBoolean(rawConfig, DataParser.LOOP, false) : false;
+            timeline.duration = rawConfig !== null ? ObjectDataParser._getNumber(rawConfig, DataParser.DURATION, 0.0) : 0.0;
 
             this._timeline = timeline;
 
@@ -151,7 +165,8 @@ namespace dragonBones {
             }
             else {
                 let frameIndicesOffset = 0;
-                const totalFrameCount = this._animation.frameCount + 1; // One more frame than animation.
+                // Independent timelines may be longer than the animation.
+                const totalFrameCount = Math.max(this._animation.frameCount, timeline.hasTimelineConfig ? timeline.duration : 0) + 1;
                 const frameIndices = this._data.frameIndices;
                 frameIndicesOffset = frameIndices.length;
                 frameIndices.length += totalFrameCount;
@@ -165,7 +180,8 @@ namespace dragonBones {
                     if (frameStart + frameCount <= i && iK < keyFrameCount) {
                         frameStart = this._frameArrayBuffer[this._animation.frameOffset + this._timelineArrayBuffer[timeline.offset + BinaryOffset.TimelineFrameOffset + iK]];
                         if (iK === keyFrameCount - 1) {
-                            frameCount = this._animation.frameCount - frameStart;
+                            frameCount = (timeline.hasTimelineConfig && timeline.duration > 0 ?
+                                timeline.duration : this._animation.frameCount) - frameStart;
                         }
                         else {
                             frameCount = this._frameArrayBuffer[this._animation.frameOffset + this._timelineArrayBuffer[timeline.offset + BinaryOffset.TimelineFrameOffset + iK + 1]] - frameStart;
@@ -181,6 +197,29 @@ namespace dragonBones {
             this._timeline = null as any; //
 
             return timeline;
+        }
+
+        private _timelineConfig(kind: string, name: string, type: TimelineType): any {
+            const key = kind + "|" + name + "|" + type;
+            return key in this._timelineConfigs ? this._timelineConfigs[key] : null;
+        }
+
+        private _isKnownTimelineType(kind: string, type: TimelineType): boolean {
+            switch (kind) {
+                case "bone":
+                    return type === TimelineType.BoneAll || type === TimelineType.BoneTranslate ||
+                        type === TimelineType.BoneRotate || type === TimelineType.BoneScale ||
+                        type === TimelineType.Surface || type === TimelineType.BoneAlpha;
+                case "slot":
+                    return type === TimelineType.SlotDisplay || type === TimelineType.SlotColor ||
+                        type === TimelineType.SlotDeform || type === TimelineType.SlotZIndex ||
+                        type === TimelineType.SlotAlpha || type === TimelineType.SlotShape ||
+                        type === TimelineType.SlotPath;
+                case "constraint":
+                    return type >= TimelineType.IKConstraint && type <= TimelineType.PhysicsConstraintWeight;
+                default:
+                    return false;
+            }
         }
 
         protected _parseAnimation(rawData: any): AnimationData {
@@ -204,12 +243,28 @@ namespace dragonBones {
 
             this._animation = animation;
 
+            this._timelineConfigs = {};
+            if (DataParser.TIMELINE_CONFIG in rawData && Array.isArray(rawData[DataParser.TIMELINE_CONFIG])) {
+                for (const rawConfig of rawData[DataParser.TIMELINE_CONFIG]) {
+                    const kind = ObjectDataParser._getString(rawConfig, "kind", "");
+                    const name = ObjectDataParser._getString(rawConfig, DataParser.NAME, "");
+                    const type = ObjectDataParser._getNumber(rawConfig, DataParser.TYPE, -1);
+                    this._timelineConfigs[kind + "|" + name + "|" + type] = rawConfig;
+                }
+            }
+
             if (DataParser.ACTION in rawData) {
-                animation.actionTimeline = this._parseBinaryTimeline(TimelineType.Action, rawData[DataParser.ACTION]);
+                animation.actionTimeline = this._parseBinaryTimeline(
+                    TimelineType.Action, rawData[DataParser.ACTION], null,
+                    this._timelineConfig("action", "", TimelineType.Action)
+                );
             }
 
             if (DataParser.Z_ORDER in rawData) {
-                animation.zOrderTimeline = this._parseBinaryTimeline(TimelineType.ZOrder, rawData[DataParser.Z_ORDER]);
+                animation.zOrderTimeline = this._parseBinaryTimeline(
+                    TimelineType.ZOrder, rawData[DataParser.Z_ORDER], null,
+                    this._timelineConfig("zOrder", "", TimelineType.ZOrder)
+                );
             }
 
             if (DataParser.BONE in rawData) {
@@ -224,7 +279,14 @@ namespace dragonBones {
                     for (let i = 0, l = rawTimelines.length; i < l; i += 2) {
                         const timelineType = rawTimelines[i];
                         const timelineOffset = rawTimelines[i + 1];
-                        const timeline = this._parseBinaryTimeline(timelineType, timelineOffset);
+                        if (!this._isKnownTimelineType("bone", timelineType)) {
+                            console.warn("Unknown bone timeline type skipped: " + timelineType);
+                            continue;
+                        }
+                        const timeline = this._parseBinaryTimeline(
+                            timelineType, timelineOffset, null,
+                            this._timelineConfig("bone", bone.name, timelineType)
+                        );
                         this._animation.addBoneTimeline(bone.name, timeline);
                     }
                 }
@@ -242,7 +304,21 @@ namespace dragonBones {
                     for (let i = 0, l = rawTimelines.length; i < l; i += 2) {
                         const timelineType = rawTimelines[i];
                         const timelineOffset = rawTimelines[i + 1];
-                        const timeline = this._parseBinaryTimeline(timelineType, timelineOffset);
+                        if (!this._isKnownTimelineType("slot", timelineType)) {
+                            console.warn("Unknown slot timeline type skipped: " + timelineType);
+                            continue;
+                        }
+                        const timeline = this._parseBinaryTimeline(
+                            timelineType, timelineOffset, null,
+                            this._timelineConfig("slot", slot.name, timelineType)
+                        );
+                        if (timelineType === TimelineType.SlotShape || timelineType === TimelineType.SlotPath) {
+                            // Deform descriptor geometry offset is in
+                            // header-geometry space; patched after merge.
+                            const frameIntOffset = animation.frameIntOffset +
+                                this._timelineArrayBuffer[timeline.offset + BinaryOffset.TimelineFrameValueCount];
+                            this._headerDeformDescriptors.push(frameIntOffset + BinaryOffset.DeformVertexOffset);
+                        }
                         this._animation.addSlotTimeline(slot.name, timeline);
                     }
                 }
@@ -260,7 +336,14 @@ namespace dragonBones {
                     for (let i = 0, l = rawTimelines.length; i < l; i += 2) {
                         const timelineType = rawTimelines[i];
                         const timelineOffset = rawTimelines[i + 1];
-                        const timeline = this._parseBinaryTimeline(timelineType, timelineOffset);
+                        if (!this._isKnownTimelineType("constraint", timelineType)) {
+                            console.warn("Unknown constraint timeline type skipped: " + timelineType);
+                            continue;
+                        }
+                        const timeline = this._parseBinaryTimeline(
+                            timelineType, timelineOffset, null,
+                            this._timelineConfig("constraint", constraint.name, timelineType)
+                        );
                         this._animation.addConstraintTimeline(constraint.name, timeline);
                     }
                 }
@@ -282,7 +365,18 @@ namespace dragonBones {
                             animaitonTimeline.y = ObjectDataParser._getNumber(rawTimeline, DataParser.Y, 0.0);
                         }
 
-                        timeline = this._parseBinaryTimeline(timelineType, timelineOffset, timeline);
+                        const configKind = this._isKnownTimelineType("bone", timelineType) ? "bone" :
+                            this._isKnownTimelineType("slot", timelineType) ? "slot" :
+                            this._isKnownTimelineType("constraint", timelineType) ? "constraint" : "animation";
+                        timeline = this._parseBinaryTimeline(
+                            timelineType, timelineOffset, timeline,
+                            this._timelineConfig(configKind, timelineName, timelineType)
+                        );
+                        if (timelineType === TimelineType.SlotShape || timelineType === TimelineType.SlotPath) {
+                            const frameIntOffset = animation.frameIntOffset +
+                                this._timelineArrayBuffer[timeline.offset + BinaryOffset.TimelineFrameValueCount];
+                            this._headerDeformDescriptors.push(frameIntOffset + BinaryOffset.DeformVertexOffset);
+                        }
 
                         switch (timelineType) {
                             case TimelineType.Action:
@@ -306,10 +400,17 @@ namespace dragonBones {
                             case TimelineType.SlotDeform:
                             case TimelineType.SlotZIndex:
                             case TimelineType.SlotAlpha:
+                            case TimelineType.SlotShape:
+                            case TimelineType.SlotPath:
                                 this._animation.addSlotTimeline(timelineName, timeline);
                                 break;
 
                             case TimelineType.IKConstraint:
+                            case TimelineType.PathConstraintPosition:
+                            case TimelineType.PathConstraintSpacing:
+                            case TimelineType.PathConstraintWeight:
+                            case TimelineType.TransformConstraintWeight:
+                            case TimelineType.PhysicsConstraintWeight:
                                 this._animation.addConstraintTimeline(timelineName, timeline);
                                 break;
 
@@ -317,6 +418,11 @@ namespace dragonBones {
                             case TimelineType.AnimationWeight:
                             case TimelineType.AnimationParameter:
                                 this._animation.addAnimationTimeline(timelineName, timeline);
+                                break;
+
+                            default:
+                                console.warn("Unknown timeline type skipped: " + timelineType);
+                                timeline.returnToPool();
                                 break;
                         }
                     }
@@ -328,7 +434,17 @@ namespace dragonBones {
             return animation;
         }
 
-        protected _parseGeometry(rawData: any, geometry: GeometryData): void {
+        protected _parseGeometry(rawData: any, geometry: GeometryData, riggingData: any = rawData): void {
+            if (Array.isArray(rawData[DataParser.VERTICES])) {
+                // 6.0 scheme A: shape/path geometry stays in the header
+                // JSON (vertices/weights/poses as in JSON data); only the
+                // deform frame values are binary. Records are merged
+                // after the binary arrays in parseDragonBonesData.
+                super._parseGeometry(rawData, geometry, riggingData);
+                this._headerGeometries.push(geometry);
+                return;
+            }
+
             geometry.offset = rawData[DataParser.OFFSET];
             geometry.data = this._data;
 
@@ -365,6 +481,9 @@ namespace dragonBones {
         }
 
         protected _parseArray(rawData: any): void {
+            super._parseArray(rawData); // Reset header-geometry scratch arrays.
+            this._headerGeometries.length = 0;
+            this._headerDeformDescriptors.length = 0;
             const offsets = rawData[DataParser.OFFSET] as Array<number>;
             const l1 = offsets[1];
             const l2 = offsets[3];
@@ -412,8 +531,54 @@ namespace dragonBones {
             //
             this._binaryOffset = 8 + 4 + headerLength;
             this._binary = rawData;
+            if (this._binaryOffset % 4 !== 0) {
+                // Typed arrays need aligned offsets; exporters should pad
+                // the header to a multiple of 4, but tolerate unpadded data.
+                this._binary = rawData.slice(this._binaryOffset);
+                this._binaryOffset = 0;
+            }
 
-            return super.parseDragonBonesData(header, scale);
+            const data = super.parseDragonBonesData(header, scale);
+            if (data !== null && this._headerGeometries.length > 0) {
+                // Append header geometry records after the binary arrays
+                // and rebase every offset that pointed into header space.
+                const baseInt = data.intArray.length;
+                const baseFloat = data.floatArray.length;
+                const intArray = new Int16Array(baseInt + this._intArray.length);
+                const floatArray = new Float32Array(baseFloat + this._floatArray.length);
+                intArray.set(data.intArray);
+                floatArray.set(data.floatArray);
+                for (let i = 0, l = this._intArray.length; i < l; ++i) {
+                    intArray[baseInt + i] = this._intArray[i];
+                }
+                for (let i = 0, l = this._floatArray.length; i < l; ++i) {
+                    floatArray[baseFloat + i] = this._floatArray[i];
+                }
+
+                for (const geometry of this._headerGeometries) {
+                    const offset = baseInt + geometry.offset;
+                    intArray[offset + BinaryOffset.GeometryFloatOffset] += baseFloat;
+                    const weightOffset = intArray[offset + BinaryOffset.GeometryWeightOffset];
+                    if (weightOffset >= 0) {
+                        intArray[offset + BinaryOffset.GeometryWeightOffset] = baseInt + weightOffset;
+                        intArray[baseInt + weightOffset + BinaryOffset.WeigthFloatOffset] += baseFloat;
+                        if (geometry.weight !== null) {
+                            geometry.weight.offset = baseInt + weightOffset;
+                        }
+                    }
+                    geometry.offset = offset;
+                    geometry.data = data;
+                }
+
+                for (const descriptor of this._headerDeformDescriptors) {
+                    data.frameIntArray[descriptor] += baseInt;
+                }
+
+                data.intArray = this._intArrayBuffer = intArray;
+                data.floatArray = floatArray;
+            }
+
+            return data;
         }
 
         private static _binaryDataParserInstance: BinaryDataParser | null = null;

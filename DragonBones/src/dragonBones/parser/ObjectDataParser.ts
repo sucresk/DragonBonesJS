@@ -139,8 +139,8 @@ namespace dragonBones {
         private readonly _helpColorTransform: ColorTransform = new ColorTransform();
         private readonly _helpPoint: Point = new Point();
         private readonly _helpArray: Array<number> = [];
-        private readonly _intArray: Array<number> = [];
-        private readonly _floatArray: Array<number> = [];
+        protected readonly _intArray: Array<number> = [];
+        protected readonly _floatArray: Array<number> = [];
         private readonly _frameIntArray: Array<number> = [];
         private readonly _frameFloatArray: Array<number> = [];
         private readonly _frameArray: Array<number> = [];
@@ -2847,6 +2847,7 @@ namespace dragonBones {
             ) {
                 const data = BaseObject.borrowObject(DragonBonesData);
                 data.version = version;
+                data.compatibleVersion = compatibleVersion;
                 data.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
                 data.frameRate = ObjectDataParser._getNumber(rawData, DataParser.FRAME_RATE, 24);
 

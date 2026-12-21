@@ -66,6 +66,13 @@ namespace dragonBones {
          */
         public version: string;
         /**
+         * Minimum data version required to play this data as authored.
+         * Exporters set it from the features actually used: 6.0-only
+         * features require "6.0" so older runtimes reject the data
+         * instead of silently misplaying it.
+         */
+        public compatibleVersion: string;
+        /**
          * - The DragonBones data name.
          * The name is consistent with the DragonBones project name.
          * @version DragonBones 3.0
@@ -200,6 +207,7 @@ namespace dragonBones {
             this.autoSearch = false;
             this.frameRate = 0;
             this.version = "";
+            this.compatibleVersion = "";
             this.name = "";
             this.stage = null;
             this.frameIndices.length = 0;
