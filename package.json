@@ -40,7 +40,8 @@
     "build:pixi7": "npm --prefix Pixi/7.x run build",
     "build:pixi7:full": "npm --prefix Pixi/7.x run build:full",
     "test": "node tests/smoke.js",
-    "size": "node scripts/bundle-size.js"
+    "size": "node scripts/bundle-size.js",
+    "package:npm": "node scripts/package-npm.js"
   },
   "dependencies": {
     "typescript": "^5.8.3",

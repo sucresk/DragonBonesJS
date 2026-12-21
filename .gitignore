@@ -20,9 +20,6 @@ lib-cov
 *.gz
 Pixi/Demos/*/resource/*/
 Pixi/Demos/*/resource/*.png
-Pixi/Demos/8.x/resource/*
-!Pixi/Demos/8.x/resource/particle_demo_ske.json
-!Pixi/Demos/8.x/resource/readme.txt
 
 # Editors and OS
 .DS_Store
@@ -33,3 +30,6 @@ Pixi/Demos/8.x/resource/*
 *.tsbuildinfo
 coverage/
 .npm/
+
+# npm package assembly output
+dist-npm/
