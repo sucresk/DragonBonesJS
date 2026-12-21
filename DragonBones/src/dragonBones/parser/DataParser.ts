@@ -77,6 +77,7 @@ namespace dragonBones {
         protected static readonly FFD: string = "ffd";
         protected static readonly SHAPE: string = "shape";
         protected static readonly PARTICLE: string = "particle";
+        protected static readonly FSM: string = "fsm";
         protected static readonly TRANSLATE_FRAME: string = "translateFrame";
         protected static readonly ROTATE_FRAME: string = "rotateFrame";
         protected static readonly SCALE_FRAME: string = "scaleFrame";

@@ -154,6 +154,14 @@ namespace dragonBones {
          * @private
          */
         public parent: DragonBonesData;
+        /**
+         * - Name of the shared state machine definition this armature
+         *   runs, referencing the top-level "fsm" library. Empty means
+         *   no state machine.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        public fsmName: string;
 
         protected _onClear(): void {
             for (const action of this.defaultActions) {
@@ -218,6 +226,7 @@ namespace dragonBones {
             this.canvas = null;
             this.userData = null;
             this.parent = null as any; //
+            this.fsmName = "";
         }
         /**
          * @internal

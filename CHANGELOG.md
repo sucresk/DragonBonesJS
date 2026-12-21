@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- State machine (fsm): data-driven multi-layer state machines in the
+  core runtime (standard and full builds). Definitions live in the
+  top-level `fsm` library and are referenced per armature
+  (`armature[].fsm`); `.dbbin` carries them in the header JSON.
+  Global inputs (boolean/number/trigger/string/enum), parallel
+  override/additive layers with bone masks, clip/empty states,
+  Any State, exit time, priority arbitration and trigger semantics.
+  Host code drives it via `armature.fsm`. See `docs/FSM_FORMAT.md`.
+  Existing data without `fsm` is unchanged (`armature.fsm === null`).
+
 ## 6.0.1 (2026-12-21)
 
 First npm release: `@loongbones/pixi7` and `@loongbones/pixi8`, each with a

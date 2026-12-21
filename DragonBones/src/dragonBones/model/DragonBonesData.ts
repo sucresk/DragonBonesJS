@@ -148,6 +148,18 @@ namespace dragonBones {
          */
         public readonly particles: Map<ParticleData> = {};
         /**
+         * - All shared state machine definition names.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        public readonly fsmNames: Array<string> = [];
+        /**
+         * - Shared state machine definitions declared in the top-level
+         *   "fsm" library. Armature data references these by name.
+         * @private
+         */
+        public readonly fsms: Map<FsmData> = {};
+        /**
          * @internal
          */
         public binary: ArrayBuffer;
@@ -200,6 +212,11 @@ namespace dragonBones {
                 delete this.particles[k];
             }
 
+            for (let k in this.fsms) {
+                this.fsms[k].returnToPool();
+                delete this.fsms[k];
+            }
+
             if (this.userData !== null) {
                 this.userData.returnToPool();
             }
@@ -215,6 +232,7 @@ namespace dragonBones {
             this.armatureNames.length = 0;
             this.shapeNames.length = 0;
             this.particleNames.length = 0;
+            this.fsmNames.length = 0;
             //this.armatures.clear();
             this.binary = null as any; //
             this.intArray = null as any; //
@@ -309,6 +327,33 @@ namespace dragonBones {
          */
         public getParticle(particleName: string): ParticleData | null {
             return particleName in this.particles ? this.particles[particleName] : null;
+        }
+        /**
+         * @internal
+         */
+        public addFsm(value: FsmData): boolean {
+            if (value.name in this.fsms) {
+                return false;
+            }
+
+            this.fsms[value.name] = value;
+            this.fsmNames.push(value.name);
+            return true;
+        }
+        /**
+         * - Get a shared state machine definition by name.
+         * @param fsmName - The state machine definition name.
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 按名称获取共享状态机定义。
+         * @param fsmName - 状态机定义名称。
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public getFsm(fsmName: string): FsmData | null {
+            return fsmName in this.fsms ? this.fsms[fsmName] : null;
         }
     }
 }

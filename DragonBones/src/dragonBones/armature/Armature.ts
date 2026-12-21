@@ -106,6 +106,7 @@ namespace dragonBones {
          */
         public _armatureData: ArmatureData;
         private _animation: Animation = null as any; // Initial value.
+        private _fsm: FsmInstance | null = null; // Initial value.
         private _proxy: IArmatureProxy = null as any; // Initial value.
         private _display: any;
         /**
@@ -142,6 +143,11 @@ namespace dragonBones {
 
             for (const action of this._actions) {
                 action.returnToPool();
+            }
+
+            if (this._fsm !== null) {
+                this._fsm._dispose();
+                this._fsm = null;
             }
 
             if (this._animation !== null) {
@@ -319,6 +325,20 @@ namespace dragonBones {
             this._proxy.dbInit(this);
             this._animation.init(this);
             this._animation.animations = this._armatureData.animations;
+
+            // State machine: resolve the shared definition by name. Entry
+            // states are entered lazily on the first advanceTime, when
+            // bones and slots exist.
+            this._fsm = null;
+            if (armatureData.fsmName.length > 0) {
+                const fsmData = armatureData.parent !== null ? armatureData.parent.getFsm(armatureData.fsmName) : null;
+                if (fsmData !== null) {
+                    this._fsm = new FsmInstance(this, fsmData);
+                }
+                else {
+                    console.warn("FSM definition not found: " + armatureData.fsmName + " (armature " + armatureData.name + "), armature runs without a state machine.");
+                }
+            }
         }
         /**
          * @inheritDoc
@@ -340,6 +360,11 @@ namespace dragonBones {
             }
 
             const prevCacheFrameIndex = this._cacheFrameIndex;
+            // State machine first: transitions are evaluated against the
+            // state as of the end of last frame, then animation advances.
+            if (this._fsm !== null) {
+                this._fsm._update(passedTime);
+            }
             // Update animation.
             this._animation.advanceTime(passedTime);
             // Sort slots.
@@ -924,6 +949,24 @@ namespace dragonBones {
          */
         public get animation(): Animation {
             return this._animation;
+        }
+        /**
+         * - The state machine instance, or null when this armature does
+         *   not reference an fsm definition. Host code drives the
+         *   character by setting inputs on it, e.g.
+         *   `armature.fsm.setNumber("speed", v)`.
+         * @see dragonBones.FsmInstance
+         * @version DragonBones 6.0
+         * @language en_US
+         */
+        /**
+         * - 状态机实例；骨架未引用 fsm 定义时为 null。
+         * @see dragonBones.FsmInstance
+         * @version DragonBones 6.0
+         * @language zh_CN
+         */
+        public get fsm(): FsmInstance | null {
+            return this._fsm;
         }
         /**
          * @pivate

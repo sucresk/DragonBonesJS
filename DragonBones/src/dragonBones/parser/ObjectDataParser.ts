@@ -309,6 +309,7 @@ namespace dragonBones {
         protected _parseArmature(rawData: any, scale: number): ArmatureData {
             const armature = BaseObject.borrowObject(ArmatureData);
             armature.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
+            armature.fsmName = ObjectDataParser._getString(rawData, DataParser.FSM, "");
             armature.frameRate = ObjectDataParser._getNumber(rawData, DataParser.FRAME_RATE, this._data.frameRate);
             armature.scale = scale;
 
@@ -2880,6 +2881,33 @@ namespace dragonBones {
                         if (particle.name.length === 0 || !data.addParticle(particle)) {
                             particle.returnToPool();
                         }
+                    }
+                }
+
+                if (DataParser.FSM in rawData) {
+                    // Top-level fsm definition library. In .dbbin data this
+                    // arrives through the header JSON sidecar, so JSON and
+                    // binary data share this path.
+                    const fsmErrors: Array<string> = [];
+                    if (Array.isArray(rawData[DataParser.FSM])) {
+                        for (const rawFsm of rawData[DataParser.FSM] as Array<any>) {
+                            const fsm = FsmData.parse(rawFsm, fsmErrors);
+                            if (fsm.name.length > 0 && !data.addFsm(fsm)) {
+                                fsmErrors.push("fsm[" + fsm.name + "]: duplicate fsm definition name");
+                                fsm.returnToPool();
+                            }
+                            else if (fsm.name.length === 0) {
+                                fsm.returnToPool();
+                            }
+                        }
+                    }
+                    else {
+                        fsmErrors.push("fsm: top-level fsm library is not an array");
+                    }
+                    if (fsmErrors.length > 0) {
+                        data.returnToPool();
+                        this._data = null as any;
+                        throw new Error("Invalid fsm data:\n" + fsmErrors.join("\n"));
                     }
                 }
 

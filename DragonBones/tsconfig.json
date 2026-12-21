@@ -26,6 +26,7 @@
 		"./src/dragonBones/model/DisplayData.ts",
 		"./src/dragonBones/model/ShapeData.ts",
 		"./src/dragonBones/model/ParticleData.ts",
+		"./src/dragonBones/model/FsmData.ts",
 		"./src/dragonBones/model/BoundingBoxData.ts",
 		"./src/dragonBones/model/AnimationData.ts",
 		"./src/dragonBones/model/AnimationConfig.ts",
@@ -45,6 +46,7 @@
 		"./src/dragonBones/animation/AnimationState.ts",
 		"./src/dragonBones/animation/BaseTimelineState.ts",
 		"./src/dragonBones/animation/TimelineState.ts",
+		"./src/dragonBones/fsm/FsmInstance.ts",
 
 		"./src/dragonBones/event/EventObject.ts",
 		"./src/dragonBones/event/IEventDispatcher.ts",
