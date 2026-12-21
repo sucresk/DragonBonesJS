@@ -1,6 +1,6 @@
 {
   "name": "dragonbones-runtime",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "description": "the tools to build dragonbones file for diffrent framework",
   "homepage": "https://github.com/DragonBones/DragonBonesJS",
   "license": "MIT",

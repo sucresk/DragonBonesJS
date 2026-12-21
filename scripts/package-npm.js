@@ -213,7 +213,6 @@ function buildPackage(pixiMajor) {
         },
         publishConfig: {
             access: "public",
-            provenance: true,
         },
     };
     fs.writeFileSync(path.join(outDir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");

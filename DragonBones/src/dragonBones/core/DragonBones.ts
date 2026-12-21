@@ -314,7 +314,7 @@ namespace dragonBones {
      * @private
      */
     export class DragonBones {
-        public static readonly VERSION: string = "6.0.000";
+        public static readonly VERSION: string = "6.0.001";
 
         public static yDown: boolean = true;
         public static debug: boolean = false;
