@@ -298,8 +298,10 @@ namespace dragonBones {
         Tangent,
         Chain,
         ChainScale,
-        // Fit ("snip") mode from 6.0.2: bones fit the path like ChainScale,
-        // each bone is scaled so its tip reaches the next sampled point.
+        // Snap mode (LoongBones rotateMode 3): head and tail points both
+        // lie on the curve, the tail one bone length of arc past the head.
+        // Rotation only, bones are never scaled. The enum keeps its 6.0.2
+        // name for compatibility.
         Snip
     }
     /**

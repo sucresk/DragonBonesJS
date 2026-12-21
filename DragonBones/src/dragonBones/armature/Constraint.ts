@@ -1074,7 +1074,10 @@ namespace dragonBones {
             out[7] = vertices[d + 1];
         }
 
-        protected _computeBezierCurve(pathDisplayData: PathDisplayData, spaceCount: number, tangents: boolean, percentPosition: boolean, percentSpacing: boolean): void {
+        // _spaces holds one [absolute, percentOfPathLength] increment pair
+        // per sampled point, so a sequence can mix fixed distances with
+        // percent spacing (snap mode interleaves head and tail points).
+        protected _computeBezierCurve(pathDisplayData: PathDisplayData, spaceCount: number, tangents: boolean, percentPosition: boolean): void {
             const armature = this._armature;
             const intArray = armature.armatureData.parent.intArray;
             const vertexCount = intArray[pathDisplayData.geometry.offset + BinaryOffset.GeometryVertexCount];
@@ -1136,7 +1139,7 @@ namespace dragonBones {
             let position = percentPosition ? this.position * pathLength : this.position;
 
             for (let i = 0, o = 0; i < spaceCount; i++, o += 3) {
-                position += percentSpacing ? spaces[i] * pathLength : spaces[i];
+                position += spaces[i * 2] + spaces[i * 2 + 1] * pathLength;
                 let distance = position;
 
                 if (isClosed && pathLength > 0.0) {
@@ -1328,24 +1331,32 @@ namespace dragonBones {
             const bones = this._bones;
 
             const isLengthMode = spacingMode === SpacingMode.Length;
-            const isChainScaleMode = rotateMode === RotateMode.ChainScale || rotateMode === RotateMode.Snip;
+            const isChainScaleMode = rotateMode === RotateMode.ChainScale;
             const isTangentMode = rotateMode === RotateMode.Tangent;
+            // Snap (rotateMode 3): head and tail points both lie on the
+            // curve, the tail one bone length of arc past the head. Only
+            // rotation is constrained; bones are never scaled, and a
+            // larger spacing simply separates consecutive bones.
+            const isSnapMode = rotateMode === RotateMode.Snip;
             const boneCount = bones.length;
-            const spacesCount = isTangentMode ? boneCount : boneCount + 1;
+            const spacesCount = isSnapMode ? boneCount * 2 :
+                isTangentMode ? boneCount : boneCount + 1;
 
             const spacing = this.spacing;
             const spaces = this._spaces;
-            spaces.length = spacesCount;
+            spaces.length = spacesCount * 2;
+            for (let i = 0; i < spaces.length; i++) {
+                spaces[i] = 0.0;
+            }
 
-            // The first bone sits at the constraint position in every mode;
-            // spacing is the distance between consecutive bones.
-            spaces[0] = 0.0;
-            if (isChainScaleMode || isLengthMode) {
-                for (let i = 0, l = spacesCount - 1; i < l; i++) {
+            // Global bone lengths from the unconstrained pose, measured in
+            // chain order. Measuring last frame's constrained matrix would
+            // feed that result back into this frame's spacing.
+            const boneLengths: Array<number> = [];
+            const boneScales: Array<number> = [];
+            if (isChainScaleMode || isLengthMode || isSnapMode) {
+                for (let i = 0; i < boneCount; i++) {
                     const bone = bones[i];
-                    // Recompute from the unconstrained pose in chain order.
-                    // Measuring last frame's fit-scaled matrix would feed
-                    // that scale back into this frame's spacing.
                     bone.forceUpdateTransform();
                     bone.updateByConstraint();
                     const boneLength = bone._boneData.length;
@@ -1353,26 +1364,59 @@ namespace dragonBones {
                     const x = boneLength * matrix.a;
                     const y = boneLength * matrix.b;
 
-                    const len = Math.sqrt(x * x + y * y);
-                    spaces[i + 1] = boneLength > 0.0 ? (boneLength + spacing) * len / boneLength : spacing;
+                    boneLengths[i] = Math.sqrt(x * x + y * y);
+                    boneScales[i] = boneLength > 0.0 ? boneLengths[i] / boneLength : 1.0;
+                }
+            }
+
+            // 6.0 data exports percent spacing as a percent number
+            // (10 = 10% of the path length), older data as a fraction
+            // (0.1). Values above 1 are read as percent numbers.
+            const percentSpacing = spacing > 1.0 ? spacing * 0.01 : spacing;
+
+            // The first bone sits at the constraint position in every mode;
+            // spacing is the distance between consecutive bone heads.
+            // Each space is an [absolute, percentOfPathLength] increment
+            // from the previous sampled point.
+            if (isSnapMode) {
+                for (let i = 0; i < boneCount; i++) {
+                    if (i > 0) {
+                        // Head increment from the previous bone's tail point:
+                        // head interval minus the previous bone length.
+                        const headSpace = i * 4;
+                        if (isLengthMode) {
+                            spaces[headSpace] = spacing * boneScales[i - 1];
+                        }
+                        else if (spacingMode === SpacingMode.Percent) {
+                            spaces[headSpace] = -boneLengths[i - 1];
+                            spaces[headSpace + 1] = percentSpacing;
+                        }
+                        else { // SpacingMode.Fixed
+                            spaces[headSpace] = spacing - boneLengths[i - 1];
+                        }
+                    }
+
+                    // Tail point: one bone length of arc past the head.
+                    spaces[i * 4 + 2] = boneLengths[i];
+                }
+            }
+            else if (isChainScaleMode || isLengthMode) {
+                for (let i = 0; i < boneCount; i++) {
+                    spaces[(i + 1) * 2] = boneLengths[i] + spacing * boneScales[i];
                 }
             }
             else if (spacingMode === SpacingMode.Percent) {
-                // 6.0 data exports percent spacing as a percent number
-                // (10 = 10% of the path length), older data as a fraction
-                // (0.1). Values above 1 are read as percent numbers.
-                const percentSpacing = spacing > 1.0 ? spacing * 0.01 : spacing;
                 for (let i = 1; i < spacesCount; i++) {
-                    spaces[i] = percentSpacing;
+                    spaces[i * 2 + 1] = percentSpacing;
                 }
             }
             else { // SpacingMode.Fixed
                 for (let i = 1; i < spacesCount; i++) {
-                    spaces[i] = spacing;
+                    spaces[i * 2] = spacing;
                 }
             }
 
-            this._computeBezierCurve(displayFrame.rawDisplayData as PathDisplayData, spacesCount, isTangentMode, positionMode === PositionMode.Percent, spacingMode === SpacingMode.Percent);
+            this._computeBezierCurve(displayFrame.rawDisplayData as PathDisplayData, spacesCount, isTangentMode, positionMode === PositionMode.Percent);
 
             const positions = this._positions;
             let rotateOffset = this.rotateOffset;
@@ -1395,15 +1439,25 @@ namespace dragonBones {
             const yWeight = this.yWeight;
             for (let i = 0, p = 3; i < boneCount; i++, p += 3) {
                 const bone = bones[i];
+                if (isSnapMode) {
+                    // Sampled points interleave head, tail, head, tail...
+                    boneX = positions[i * 6];
+                    boneY = positions[i * 6 + 1];
+                }
+
                 bone.forceUpdateTransform();
                 bone.updateByConstraint();
                 const matrix = bone.globalTransformMatrix;
                 matrix.tx += (boneX - matrix.tx) * xWeight;
                 matrix.ty += (boneY - matrix.ty) * yWeight;
 
-                // In tangent mode there is no sampled point past the last bone.
-                const x = p < positions.length ? positions[p] : boneX;
-                const y = p + 1 < positions.length ? positions[p + 1] : boneY;
+                // In tangent mode there is no sampled point past the last
+                // bone. In snap mode the target is this bone's tail point,
+                // one bone length of arc past its head; rotation only.
+                const x = isSnapMode ? positions[i * 6 + 3] :
+                    p < positions.length ? positions[p] : boneX;
+                const y = isSnapMode ? positions[i * 6 + 4] :
+                    p + 1 < positions.length ? positions[p + 1] : boneY;
                 const dx = x - boneX, dy = y - boneY;
                 if (isChainScaleMode) {
                     // Measure after forceUpdateTransform(), when a child

@@ -318,14 +318,17 @@ offset 判断且 Shape 与 Deform 互斥（原实现用未赋值的
   spacing 是相邻骨骼之间的距离。
 - `rotateMode: "tangent"` 骨骼朝向路径切线；`"chain"` 朝向下一个
   采样点；`"chainScale"` 在 chain 基础上缩放骨骼贴合采样点；
-  `"snip"`（贴合，6.0.2 新增枚举）与 chainScale 相同地缩放贴合。
+  `"snip"`/`"snap"`（LoongBones 自创模式，rotateMode=3）首尾点都在
+  曲线上、尾点在头点沿曲线一个骨长处，只控制旋转、骨骼不缩放，
+  spacing 变大时骨骼一节节拉开距离。
   `rotateOffset` 是附加旋转角度（度）。
 - 权重从旧的 `rotateMix`/`translateMix` 拆成
   `rotateWeight`/`xWeight`/`yWeight`，解析时旧字段作 fallback，
   运行时旧字段保留为别名并保持同步。
 - `constantSpeed: true` 的路径按采样弧长表匀速映射距离；
-  否则按导出 `lengths` 分段、段内 t 线性（经典非匀速行为）。
-  `lengths` 缺失时自动采样估算，不再解析崩溃。
+  否则段内 t 线性（经典非匀速行为）。曲线长度按当前全局顶点实测，
+  不信任导出 `lengths`（闭合路径导出值可与顶点弧长不一致，
+  且不反映形变与父级缩放）。
 
 动画新增三条约束时间轴（动画顶层 `path` 数组，帧 `value` 补间）与
 路径形变时间轴（复用 `shape` 段，指向 Path 显示时即为路径形变，
@@ -361,7 +364,8 @@ Pixi 8.x 无需渲染代码，Path 是纯核心计算；legacy runtime 不改代
 
 与 6.0.2 原实现的差异（均为修 bug）：贴合模式解析原写
 `case RotateMode.Snip:`（数字）匹配字符串永远不命中、求解器也未处理，
-移植版接受 `"snip"`/`"fit"`/`"3"` 并按 chainScale 贴合求解；
+移植版接受 `"snip"`/`"snap"`/`"fit"`/`3` 并按 snap 语义求解
+（首尾点在曲线上、只控旋转不缩放，2026-12-21 苏总确认）；
 position 超出末端的外推原符号错误且会落入贝塞尔求值被覆盖；
 切线在 t=0/1 原返回 0 角度；未绑骨路径顶点循环只填一半；
 路径形变值已被时间轴缩放、原未绑骨分支又乘一次 scale；

@@ -290,6 +290,7 @@ namespace dragonBones {
                     return RotateMode.ChainScale;
 
                 case "snip":
+                case "snap":
                 case "fit":
                 case String(RotateMode.Snip):
                     return RotateMode.Snip;

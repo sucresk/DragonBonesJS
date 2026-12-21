@@ -177,9 +177,10 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
   armature.dispose();
   data.returnToPool();
 
-  // version6 path constraint: numeric modes (percent/length/fit) and a
-  // parent-child fit chain. Regression test for fit scale compounding
-  // down the chain (previously 2.4x -> 6.7x -> 16.5x -> 93x).
+  // version6 path constraint: numeric modes (percent/length/snap).
+  // Snap (rotateMode 3) puts head and tail points on the curve, tail one
+  // bone length of arc past the head, and constrains rotation only:
+  // bones must never scale, however large the spacing gets.
   const version6 = buildArmature(
     db,
     JSON.parse(fs.readFileSync(VERSION6_JSON, "utf8")),
@@ -207,7 +208,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
       }
     }
   }
-  check(label + " version6 path fit scale does not compound", pathMaxScale > 1 && pathMaxScale < 4);
+  check(label + " version6 path snap never scales bones", pathMaxScale > 0.99 && pathMaxScale < 1.01);
   version6.armature.dispose();
   version6.data.returnToPool();
 }
