@@ -1,6 +1,6 @@
 {
   "name": "dragonbones-pixi8",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "main": "",
   "scripts": {
     "build": "tsc --skipLibCheck && uglifyjs ./out/dragonBones.js -o ./out/dragonBones.min.js -m",

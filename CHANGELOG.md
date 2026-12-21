@@ -1,5 +1,40 @@
 # Changelog
 
+## 6.0.1 (2026-12-21)
+
+First npm release: `@loongbones/pixi7` and `@loongbones/pixi8`, each with a
+standard entry (no particles) and a `./full` entry (with particles), ESM +
+CJS + TypeScript declarations. See `docs/NPM_PACKAGES.md`.
+
+### New features
+
+- Binary data (.dbbin) scheme A: the container is unchanged, new exports
+  mark `version: "6.0"` and `compatibleVersion` as the minimum required
+  data version. Independent-timeline `timelineConfig` rides in the header
+  JSON as a sidecar, Shape/Path geometry stays in the header and is merged
+  with the binary arrays at parse time, and unknown timeline types are
+  skipped with a warning. Legacy 5.x .dbbin files keep playing. See
+  `docs/BINARY_FORMAT.md`.
+- Path constraint snap mode (`rotateMode: 3`, also `"snap"`): bone head and
+  tail lie on the curve (tail one bone length of arc past the head), the
+  bone only rotates and is never scaled; larger spacing separates bones
+  instead of stretching them.
+- PixiJS 8.x demo player: drag/select DragonBones JSON or DBBIN plus
+  texture atlases, pick armature/animation, transport, speed, scrubbing
+  and bone debug draw (`Pixi/Demos/8.x/player.html`).
+
+### Fixes
+
+- Path constraint: fit scale no longer compounds down parent-child chains;
+  numeric `positionMode` / `spacingMode` / `rotateMode` values parse
+  correctly; curve lengths are measured from current geometry instead of
+  trusting exported `lengths`.
+- PixiJS 7.x/8.x animation speed no longer depends on frame rate
+  (`ticker.deltaMS` instead of squaring the frame time).
+- PixiJS 8.x demos copy their resources automatically and report missing
+  files instead of crashing in the parser; empty/non-object data now
+  fails with a clear error.
+
 ## 6.0.0 (2026-12-12)
 
 DragonBonesJS 6.0.0 brings the 6.0 feature set to the core runtime and the
