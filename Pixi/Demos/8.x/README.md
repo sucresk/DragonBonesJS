@@ -2,6 +2,12 @@
 * $ `npm install`
 * $ `npm run start`
 
+`npm run start` (and `npm run build`) first runs
+`npm run copy-resources`, which copies the shared demo skeleton/texture
+resources from `Egret/Demos/resource` in this repo into `resource/`
+(the copied files are git-ignored; `resource/particle_demo_ske.json`
+is kept). No manual resource copying is needed.
+
 ## Make sure project structure like this:
 ```
 Your project

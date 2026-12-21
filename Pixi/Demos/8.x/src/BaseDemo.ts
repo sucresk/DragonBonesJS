@@ -46,19 +46,21 @@ abstract class BaseDemo {
             // Tolerate missing optional resources (e.g. background.png is
             // not in the repo): load what exists, skip what does not.
             this._pixiResources = {};
+            const missing: string[] = [];
             for (const resource of this._resources) {
                 try {
                     this._pixiResources[resource] = await PIXI.Assets.load(resource);
                 }
                 catch (e) {
-                    console.warn("Resource not loaded:", resource);
+                    missing.push(resource);
+                    console.error("Demo resource failed to load:", resource);
                 }
             }
-            this._start();
+            this._start(missing);
         });
     }
 
-    private _start(): void {
+    private _start(missing: string[] = []): void {
         const background = this._pixiResources[BaseDemo.BACKGROUND_URL];
         if (background) {
             this._background.texture = background;
@@ -67,6 +69,14 @@ abstract class BaseDemo {
             this.app.stage.addChild(this._background);
         }
         this.app.stage.addChild(this.armatureContainer);
+        const missingKey = missing.filter((resource) => resource !== BaseDemo.BACKGROUND_URL);
+        if (missingKey.length > 0) {
+            const message = "Missing demo resources:\n" + missingKey.join("\n") +
+                "\nRun npm run copy-resources (or npm run start) in Pixi/Demos/8.x.";
+            console.error(message);
+            this.createText(message);
+            return;
+        }
         this._onStart();
     }
 
