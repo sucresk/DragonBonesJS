@@ -64,6 +64,9 @@ function loadBundle(relativePath) {
   if (!sandbox.dragonBones) {
     throw new Error(relativePath + " did not define the dragonBones namespace");
   }
+  sandbox.dragonBones.__toArrayBuffer = vm.runInContext(
+    "(b) => { const u = new Uint8Array(b.length); u.set(b); return u.buffer; }", sandbox
+  );
   return sandbox.dragonBones;
 }
 
@@ -211,6 +214,98 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
   check(label + " version6 path snap never scales bones", pathMaxScale > 0.99 && pathMaxScale < 1.01);
   version6.armature.dispose();
   version6.data.returnToPool();
+}
+
+
+// --- binary data: legacy 5.5 .dbbin and 6.0 scheme A ---
+{
+  const db = loadBundle("Pixi/8.x/out/dragonBones.full.js");
+
+  const oldPath = path.join(ROOT, "Pixi/Demos/resource/mecha_1002_101d_show/mecha_1002_101d_show_ske.dbbin");
+  const old = buildArmature(db, db.__toArrayBuffer(fs.readFileSync(oldPath)), "mecha_1002_101d");
+  check("legacy dbbin version parsed", old.data.version === "5.5" && old.data.compatibleVersion === "5.5");
+  old.armature.animation.play("idle");
+  for (let i = 0; i < 60; i++) old.armature.advanceTime(1 / 60);
+  check("legacy dbbin plays finite", old.armature.getBones().every((bone) => {
+    bone.updateGlobalTransform();
+    const m = bone.globalTransformMatrix;
+    return [m.a, m.b, m.c, m.d, m.tx, m.ty].every(Number.isFinite);
+  }));
+  old.armature.dispose();
+  old.data.returnToPool();
+
+  // Minimal 6.0 .dbbin: shape geometry in header, binary frame values,
+  // timelineConfig sidecar (60-frame timeline in a 30-frame animation),
+  // and an unknown timeline type that must be skipped, not crash.
+  const header = {
+    frameRate: 30, name: "bin6", version: "6.0", compatibleVersion: "6.0",
+    armature: [{
+      type: "Armature", frameRate: 30, name: "arm",
+      bone: [
+        { name: "root", length: 0, transform: {} },
+        { name: "bone", parent: "root", length: 10, transform: {} },
+      ],
+      slot: [{ name: "slot", parent: "bone" }],
+      ik: [],
+      skin: [{ name: "", slot: [{ name: "slot", display: [{
+        name: "shape", path: "shape", type: "shape", transform: {},
+        shape: {
+          vertices: [0, 0, 10, 0, 10, 10, 0, 10],
+          paths: [{ indexes: [0, 1, 2, 3, 0], style: { fill: { color: 16777215, opacity: 1 } } }],
+        },
+      }] }] }],
+      animation: [{
+        name: "anim", duration: 30, offset: [0, 0, 0],
+        bone: { bone: [11, 0, 99, 0] },
+        slot: { slot: [25, 7] },
+        timelineConfig: [{ kind: "bone", name: "bone", type: 11, scale: 1, offset: 0, loop: true, duration: 60 }],
+      }],
+    }],
+  };
+  const arrays = [
+    new Int16Array(0), new Float32Array(0),
+    new Int16Array([0, 8, 8, 0, 4]), // deform descriptor, geometry offset 0 (header space)
+    new Float32Array([0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5, 5]),
+    new Int16Array([0, 1, 60, 0, 1, 30]),
+    new Uint16Array([100, 0, 2, 2, 0, 0, 2, 100, 0, 2, 0, 4, 3, 5]),
+    new Int16Array(0),
+  ];
+  const offsets = [];
+  let cursor = 0;
+  for (const array of arrays) {
+    offsets.push(cursor, array.byteLength);
+    cursor += array.byteLength;
+    if (cursor % 4) cursor += 4 - (cursor % 4);
+  }
+  header.offset = offsets;
+  const headerBytes = Buffer.from(JSON.stringify(header), "utf8");
+  const binary = Buffer.alloc(12 + headerBytes.length + cursor);
+  binary.write("DBDT", 0, "ascii");
+  binary[7] = 1;
+  binary.writeUInt32LE(headerBytes.length, 8);
+  headerBytes.copy(binary, 12);
+  arrays.forEach((array, i) => {
+    Buffer.from(array.buffer, array.byteOffset, array.byteLength)
+      .copy(binary, 12 + headerBytes.length + offsets[i * 2]);
+  });
+
+  const bin6 = buildArmature(db, db.__toArrayBuffer(binary), "arm");
+  check("6.0 dbbin version parsed", bin6.data.version === "6.0" && bin6.data.compatibleVersion === "6.0");
+  const animation = bin6.data.getArmature("arm").getAnimation("anim");
+  const boneTimeline = animation.boneTimelines.bone[0];
+  check("6.0 dbbin timelineConfig sidecar", boneTimeline.hasTimelineConfig && boneTimeline.duration === 60 && boneTimeline.loop);
+  const skinName = Object.keys(bin6.data.getArmature("arm").skins)[0];
+  const display = bin6.data.getArmature("arm").getDisplay(skinName, "slot", "shape");
+  check("6.0 dbbin header geometry merged",
+    bin6.data.intArray[display.geometry.offset] === 4 &&
+    bin6.data.frameIntArray[0] === display.geometry.offset);
+  bin6.armature.animation.gotoAndStopByProgress("anim", 0.5);
+  bin6.armature.advanceTime(0);
+  const bone = bin6.armature.getBone("bone");
+  bone.updateGlobalTransform();
+  check("6.0 dbbin independent timeline plays", Math.abs(bone.globalTransformMatrix.tx - 15) < 0.01);
+  bin6.armature.dispose();
+  bin6.data.returnToPool();
 }
 
 // --- standard builds: particle data parses without crashing, no simulation ---
