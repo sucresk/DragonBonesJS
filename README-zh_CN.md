@@ -11,6 +11,33 @@
 * [Hilo](http://hiloteam.github.io/) - [如何在 Hilo 中使用 DragonBones](./Hilo/)
 * [Cocos Creator](http://www.cocos.com/) - [如何在 Cocos Creator 中使用 DragonBones](./Cocos/) 
 
+## 通过 npm 安装（PixiJS）
+
+PixiJS 运行时已发布到 npm，按 PixiJS 大版本分两个包。每包包含标准版入口
+（不含粒子）和 `./full` 完整版入口（含粒子系统），提供 ESM、CJS 与
+TypeScript 类型声明。
+
+```bash
+# PixiJS 8.x
+npm install @loongbones/pixi8 pixi.js@^8.0.0
+# PixiJS 7.x
+npm install @loongbones/pixi7 pixi.js@^7.0.0
+```
+
+```js
+import { PixiFactory } from "@loongbones/pixi8/full"; // 或 "@loongbones/pixi8"
+
+const factory = PixiFactory.factory;
+factory.parseDragonBonesData(skeletonData);
+factory.parseTextureAtlasData(atlasData, texture);
+const armatureDisplay = factory.buildArmatureDisplay("armatureName");
+app.stage.addChild(armatureDisplay);
+armatureDisplay.animation.play("idle");
+```
+
+详情见 [docs/NPM_PACKAGES.md](./docs/NPM_PACKAGES.md)。脚本标签版
+（`dragonBones.js` / `dragonBones.full.js`）仍可从 GitHub Releases 获取。
+
 ## 了解更多
 * [DragonBones 官网](http://www.loongbones.com/)
 * [Loongbones English](http://www.loongbones.app/)
