@@ -307,12 +307,6 @@ namespace dragonBones {
     /**
      * @private
      */
-    export interface Map<T> {
-        [key: string]: T;
-    }
-    /**
-     * @private
-     */
     export class DragonBones {
         public static readonly VERSION: string = "6.0.001";
 

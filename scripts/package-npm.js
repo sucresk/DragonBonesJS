@@ -2,8 +2,8 @@
  * Assemble the @loongbones/pixi7 and @loongbones/pixi8 npm packages.
  *
  * Usage:
- *   npm run build:pixi7 && npm run build:pixi7:full
- *   npm run build:pixi8 && npm run build:pixi8:full
+ *   npm run build:pixi7 && npm run build:pixi7:full && npm run build:pixi7:particle
+ *   npm run build:pixi8 && npm run build:pixi8:full && npm run build:pixi8:particle
  *   node scripts/package-npm.js [--version 6.1.0]
  *
  * Output: dist-npm/pixi7 and dist-npm/pixi8, ready for `npm publish`
@@ -29,7 +29,9 @@ if (versionArg >= 0 && process.argv[versionArg + 1]) {
     version = process.argv[versionArg + 1];
 }
 
-// Named exports surfaced next to the default namespace export.
+// Named exports surfaced next to the default namespace export, per
+// entry: the standard build has no particle classes, the full build
+// adds the standalone emitter, the particle build is emitter-only.
 const NAMED_EXPORTS = [
     "PixiFactory",
     "PixiArmatureDisplay",
@@ -47,6 +49,14 @@ const NAMED_EXPORTS = [
     "BlendMode",
     "TickMode",
 ];
+const FULL_NAMED_EXPORTS = NAMED_EXPORTS.concat(["PixiParticleEmitter"]);
+const PARTICLE_NAMED_EXPORTS = [
+    "PixiParticleEmitter",
+    "ParticleSimulation",
+    "ParticleData",
+    "ShapeData",
+    "BaseObject",
+];
 
 function readRequired(file) {
     if (!fs.existsSync(file)) {
@@ -55,8 +65,8 @@ function readRequired(file) {
     return fs.readFileSync(file, "utf8");
 }
 
-function esmEntry(bundle) {
-    const named = NAMED_EXPORTS.map((name) => "export const " + name + " = dragonBones." + name + ";").join("\n");
+function esmEntry(bundle, namedExports) {
+    const named = namedExports.map((name) => "export const " + name + " = dragonBones." + name + ";").join("\n");
     return [
         'import * as PIXI from "pixi.js";',
         "",
@@ -97,9 +107,20 @@ function cjsEntry(bundle) {
     ].join("\n");
 }
 
-function typeEntry(declarations) {
-    const named = NAMED_EXPORTS.map(
-        (name) => "export declare const " + name + ": typeof dragonBones." + name + ";"
+const CLASS_EXPORTS = new Set([
+    "PixiFactory", "PixiArmatureDisplay", "BaseFactory", "Armature",
+    "Bone", "Slot", "Surface", "Animation", "AnimationState",
+    "WorldClock", "DragonBones", "EventObject",
+    "PixiParticleEmitter", "ParticleSimulation", "ParticleData",
+    "ShapeData", "BaseObject",
+]);
+
+function typeEntry(declarations, namedExports) {
+    const named = namedExports.map((name) =>
+        "export declare const " + name + ": typeof dragonBones." + name + ";" +
+        (CLASS_EXPORTS.has(name)
+            ? "\nexport type " + name + " = dragonBones." + name + ";"
+            : "")
     ).join("\n");
     return [
         'import type * as PIXI from "pixi.js";',
@@ -149,6 +170,21 @@ function readme(pixiMajor) {
         'import { PixiFactory } from "@loongbones/pixi' + pixiMajor + '/full";',
         "```",
         "",
+        "Standalone particle build (no skeletal animation; this is what",
+        "the LoongBones editor previews particles with):",
+        "",
+        "```js",
+        'import { PixiParticleEmitter } from "@loongbones/pixi' + pixiMajor + '/particle";',
+        "",
+        "const emitter = new PixiParticleEmitter(definition, {",
+        "  textures: { fire_tex: texture },",
+        "});",
+        "app.stage.addChild(emitter);",
+        "emitter.position.set(x, y);",
+        "// every frame:",
+        "emitter.update(dtSeconds);",
+        "```",
+        "",
         "The default export is the whole `dragonBones` namespace, matching the",
         "script-tag builds (`dragonBones.js` / `dragonBones.full.js`).",
         "",
@@ -167,15 +203,16 @@ function buildPackage(pixiMajor) {
     fs.mkdirSync(distDir, { recursive: true });
 
     const variants = [
-        { name: "index", bundle: "dragonBones.js", types: "dragonBones.d.ts" },
-        { name: "full", bundle: "dragonBones.full.js", types: "dragonBones.full.d.ts" },
+        { name: "index", bundle: "dragonBones.js", types: "dragonBones.d.ts", named: NAMED_EXPORTS },
+        { name: "full", bundle: "dragonBones.full.js", types: "dragonBones.full.d.ts", named: FULL_NAMED_EXPORTS },
+        { name: "particle", bundle: "dragonBones.particle.js", types: "dragonBones.particle.d.ts", named: PARTICLE_NAMED_EXPORTS },
     ];
     for (const variant of variants) {
         const bundle = readRequired(path.join(srcDir, variant.bundle));
         const declarations = readRequired(path.join(srcDir, variant.types));
-        fs.writeFileSync(path.join(distDir, variant.name + ".mjs"), esmEntry(bundle));
+        fs.writeFileSync(path.join(distDir, variant.name + ".mjs"), esmEntry(bundle, variant.named));
         fs.writeFileSync(path.join(distDir, variant.name + ".cjs"), cjsEntry(bundle));
-        fs.writeFileSync(path.join(distDir, variant.name + ".d.ts"), typeEntry(declarations));
+        fs.writeFileSync(path.join(distDir, variant.name + ".d.ts"), typeEntry(declarations, variant.named));
     }
 
     const pkg = {
@@ -204,10 +241,15 @@ function buildPackage(pixiMajor) {
                 import: "./dist/full.mjs",
                 require: "./dist/full.cjs",
             },
+            "./particle": {
+                types: "./dist/particle.d.ts",
+                import: "./dist/particle.mjs",
+                require: "./dist/particle.cjs",
+            },
             "./package.json": "./package.json",
         },
         files: ["dist", "README.md", "LICENSE"],
-        sideEffects: ["./dist/index.mjs", "./dist/full.mjs", "./dist/index.cjs", "./dist/full.cjs"],
+        sideEffects: ["./dist/index.mjs", "./dist/full.mjs", "./dist/particle.mjs", "./dist/index.cjs", "./dist/full.cjs", "./dist/particle.cjs"],
         peerDependencies: {
             "pixi.js": "^" + pixiMajor + ".0.0",
         },

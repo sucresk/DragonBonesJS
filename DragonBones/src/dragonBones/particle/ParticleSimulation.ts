@@ -83,9 +83,11 @@ namespace dragonBones {
         public readonly particles: Array<ParticleState> = [];
         public aliveCount: number = 0;
 
-        private readonly _emissionScale: number;
-        private readonly _sizeScale: number;
-        private readonly _seed: number;
+        /** - Instance overrides; editable live (editor preview). Seed
+         *   offset takes effect on the next reset(). */
+        public emissionScale: number;
+        public sizeScale: number;
+        public seedOffset: number;
         private _rngState: number = 1;
         private _accumulator: number = 0.0;
         private _emissionAccumulator: number = 0.0;
@@ -96,9 +98,9 @@ namespace dragonBones {
 
         public constructor(data: ParticleData, emissionScale: number = 1.0, sizeScale: number = 1.0, seedOffset: number = 0) {
             this.data = data;
-            this._emissionScale = emissionScale;
-            this._sizeScale = sizeScale;
-            this._seed = (data.seed + seedOffset) | 0;
+            this.emissionScale = emissionScale;
+            this.sizeScale = sizeScale;
+            this.seedOffset = seedOffset;
             for (let i = 0, l = data.maxParticles; i < l; ++i) {
                 this.particles.push({
                     alive: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1,
@@ -109,7 +111,8 @@ namespace dragonBones {
         }
 
         public reset(): void {
-            this._rngState = (this._seed === 0 ? 0x9e3779b9 : this._seed) >>> 0;
+            const seed = (this.data.seed + this.seedOffset) | 0;
+            this._rngState = (seed === 0 ? 0x9e3779b9 : seed) >>> 0;
             this._accumulator = 0.0;
             this._emissionAccumulator = 0.0;
             this._burstTimer = 0.0;
@@ -119,6 +122,17 @@ namespace dragonBones {
             this.aliveCount = 0;
             for (const particle of this.particles) {
                 particle.alive = false;
+            }
+        }
+
+        /** - Grow the particle pool when a live-edited definition
+         *   raises maxParticles (editor preview). */
+        public ensureCapacity(): void {
+            while (this.particles.length < this.data.maxParticles) {
+                this.particles.push({
+                    alive: false, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 1,
+                    sizeStart: 0, sizeEnd: 0, rotation: 0, rotationSpeed: 0
+                });
             }
         }
 
@@ -166,8 +180,8 @@ namespace dragonBones {
                 particle.vy = Math.sin(angle) * speed;
                 particle.age = 0.0;
                 particle.life = this._range(data.lifetimeMin, data.lifetimeMax);
-                particle.sizeStart = data.sizeStart * this._sizeScale * emitter.scale * sizeFactor;
-                particle.sizeEnd = data.sizeEnd * this._sizeScale * emitter.scale * sizeFactor;
+                particle.sizeStart = data.sizeStart * this.sizeScale * emitter.scale * sizeFactor;
+                particle.sizeEnd = data.sizeEnd * this.sizeScale * emitter.scale * sizeFactor;
                 particle.rotation = data.randomRotation ? this._random() * Math.PI * 2.0 : 0.0;
                 particle.rotationSpeed = this._range(data.rotationSpeedMin, data.rotationSpeedMax) * Math.PI / 180.0;
                 this.aliveCount++;
@@ -199,7 +213,7 @@ namespace dragonBones {
                 }
                 else {
                     if (data.emissionRate > 0.0) {
-                        this._emissionAccumulator += data.emissionRate * this._emissionScale * emitter.intensity * dt;
+                        this._emissionAccumulator += data.emissionRate * this.emissionScale * emitter.intensity * dt;
                         while (this._emissionAccumulator >= 1.0) {
                             this._emissionAccumulator -= 1.0;
                             this._spawn(emitter);
@@ -299,7 +313,76 @@ namespace dragonBones {
  *   name-only stubs there and are skipped.
  * @internal
  */
-export function parseParticleDefinition(rawData: any, scale: number): ParticleData {
+    // Raw-value readers with the same semantics as the skeleton
+    // parser's, duplicated here so the standalone particle build does
+    // not need the whole skeleton parser.
+    function particleRawBoolean(rawData: any, key: string, defaultValue: boolean): boolean {
+        if (key in rawData) {
+            const value = rawData[key];
+            const type = typeof value;
+            if (type === "boolean") {
+                return value;
+            }
+            else if (type === "string") {
+                switch (value) {
+                    case "0":
+                    case "NaN":
+                    case "":
+                    case "false":
+                    case "null":
+                    case "undefined":
+                        return false;
+                    default:
+                        return true;
+                }
+            }
+            else {
+                return !!value;
+            }
+        }
+        return defaultValue;
+    }
+
+    function particleRawNumber(rawData: any, key: string, defaultValue: number): number {
+        if (key in rawData) {
+            const value = rawData[key];
+            if (value === null || value === "NaN") {
+                return defaultValue;
+            }
+            return +value || 0;
+        }
+        return defaultValue;
+    }
+
+    function particleRawString(rawData: any, key: string, defaultValue: string): string {
+        if (key in rawData) {
+            const value = rawData[key];
+            return typeof value === "string" ? value : String(value);
+        }
+        return defaultValue;
+    }
+
+    function particleRawColor(rawData: any, key: string, defaultValue: number): number {
+        if (key in rawData) {
+            const value = rawData[key];
+            if (typeof value === "string") {
+                const text = value.trim();
+                if (text.charAt(0) === "#") {
+                    const parsed = parseInt(text.substring(1), 16);
+                    return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+                }
+                if (text.length > 2 && text.charAt(0) === "0" && (text.charAt(1) === "x" || text.charAt(1) === "X")) {
+                    const parsed = parseInt(text.substring(2), 16);
+                    return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+                }
+            }
+            const parsed = +value;
+            return isNaN(parsed) ? defaultValue : parsed & 0xffffff;
+        }
+        return defaultValue;
+    }
+
+    export function parseParticleDefinition(rawData: any, scale: number): ParticleData {
         const particle = BaseObject.borrowObject(ParticleData);
         const range = (value: any, min: number, max: number): Array<number> => {
             if (Array.isArray(value)) {
@@ -310,22 +393,22 @@ export function parseParticleDefinition(rawData: any, scale: number): ParticleDa
             }
             return [min, max];
         };
-        const num = (key: string, defaultValue: number): number => (ObjectDataParser as any)._getNumber(rawData, key, defaultValue);
+        const num = (key: string, defaultValue: number): number => particleRawNumber(rawData, key, defaultValue);
 
-        particle.name = (ObjectDataParser as any)._getString(rawData, "name", "");
+        particle.name = particleRawString(rawData, "name", "");
         particle.version = num("version", 1);
         particle.emissionRate = num("emissionRate", particle.emissionRate);
         const burst = rawData.burst;
         if (burst && typeof burst === "object") {
-            particle.burstCount = (ObjectDataParser as any)._getNumber(burst, "count", 0);
-            particle.burstInterval = (ObjectDataParser as any)._getNumber(burst, "interval", 1.0);
+            particle.burstCount = particleRawNumber(burst, "count", 0);
+            particle.burstInterval = particleRawNumber(burst, "interval", 1.0);
         }
         particle.burstCount = num("burstCount", particle.burstCount);
         particle.burstInterval = num("burstInterval", particle.burstInterval);
         particle.duration = num("duration", 0.0);
-        particle.loop = (ObjectDataParser as any)._getBoolean(rawData, "loop", true);
-        particle.prewarm = (ObjectDataParser as any)._getBoolean(rawData, "prewarm", false);
-        particle.localSpace = (ObjectDataParser as any)._getBoolean(rawData, "localSpace", false);
+        particle.loop = particleRawBoolean(rawData, "loop", true);
+        particle.prewarm = particleRawBoolean(rawData, "prewarm", false);
+        particle.localSpace = particleRawBoolean(rawData, "localSpace", false);
 
         const lifetime = range(rawData.lifetime, particle.lifetimeMin, particle.lifetimeMax);
         particle.lifetimeMin = Math.max(0.01, lifetime[0]);
@@ -337,24 +420,24 @@ export function parseParticleDefinition(rawData: any, scale: number): ParticleDa
         particle.spread = num("spread", particle.spread);
 
         const emitter = rawData.emitter && typeof rawData.emitter === "object" ? rawData.emitter : rawData;
-        particle.emitterShape = (ObjectDataParser as any)._getString(emitter, emitter === rawData ? "emitterShape" : "shape", "point").toLowerCase();
-        particle.emitterRadius = (ObjectDataParser as any)._getNumber(emitter, emitter === rawData ? "emitterRadius" : "radius", 0.0) * scale;
-        particle.emitterWidth = (ObjectDataParser as any)._getNumber(emitter, emitter === rawData ? "emitterWidth" : "width", 0.0) * scale;
-        particle.emitterHeight = (ObjectDataParser as any)._getNumber(emitter, emitter === rawData ? "emitterHeight" : "height", 0.0) * scale;
+        particle.emitterShape = particleRawString(emitter, emitter === rawData ? "emitterShape" : "shape", "point").toLowerCase();
+        particle.emitterRadius = particleRawNumber(emitter, emitter === rawData ? "emitterRadius" : "radius", 0.0) * scale;
+        particle.emitterWidth = particleRawNumber(emitter, emitter === rawData ? "emitterWidth" : "width", 0.0) * scale;
+        particle.emitterHeight = particleRawNumber(emitter, emitter === rawData ? "emitterHeight" : "height", 0.0) * scale;
 
         if (Array.isArray(rawData.gravity)) {
             particle.gravityX = (+rawData.gravity[0] || 0) * scale;
             particle.gravityY = (+rawData.gravity[1] || 0) * scale;
         }
         else if (rawData.gravity && typeof rawData.gravity === "object") {
-            particle.gravityX = (ObjectDataParser as any)._getNumber(rawData.gravity, "x", 0.0) * scale;
-            particle.gravityY = (ObjectDataParser as any)._getNumber(rawData.gravity, "y", 0.0) * scale;
+            particle.gravityX = particleRawNumber(rawData.gravity, "x", 0.0) * scale;
+            particle.gravityY = particleRawNumber(rawData.gravity, "y", 0.0) * scale;
         }
         particle.drag = num("drag", 0.0);
 
         if (rawData.size && typeof rawData.size === "object") {
-            particle.sizeStart = (ObjectDataParser as any)._getNumber(rawData.size, "start", particle.sizeStart) * scale;
-            particle.sizeEnd = (ObjectDataParser as any)._getNumber(rawData.size, "end", particle.sizeEnd) * scale;
+            particle.sizeStart = particleRawNumber(rawData.size, "start", particle.sizeStart) * scale;
+            particle.sizeEnd = particleRawNumber(rawData.size, "end", particle.sizeEnd) * scale;
         }
         else if (typeof rawData.size === "number") {
             particle.sizeStart = rawData.size * scale;
@@ -365,31 +448,31 @@ export function parseParticleDefinition(rawData: any, scale: number): ParticleDa
         particle.sizeVariation = num("sizeVariation", 0.0);
 
         if (rawData.color && typeof rawData.color === "object") {
-            particle.colorStart = (ObjectDataParser as any)._getColor(rawData.color, "start", particle.colorStart);
-            particle.colorEnd = (ObjectDataParser as any)._getColor(rawData.color, "end", particle.colorEnd);
+            particle.colorStart = particleRawColor(rawData.color, "start", particle.colorStart);
+            particle.colorEnd = particleRawColor(rawData.color, "end", particle.colorEnd);
             const alpha = range(rawData.color.alpha, particle.alphaStart, particle.alphaEnd);
             particle.alphaStart = alpha[0];
             particle.alphaEnd = alpha[1];
         }
-        particle.colorStart = (ObjectDataParser as any)._getColor(rawData, "colorStart", particle.colorStart);
-        particle.colorEnd = (ObjectDataParser as any)._getColor(rawData, "colorEnd", particle.colorEnd);
+        particle.colorStart = particleRawColor(rawData, "colorStart", particle.colorStart);
+        particle.colorEnd = particleRawColor(rawData, "colorEnd", particle.colorEnd);
         particle.alphaStart = num("alphaStart", particle.alphaStart);
         particle.alphaEnd = num("alphaEnd", particle.alphaEnd);
 
-        particle.blendMode = (ObjectDataParser as any)._getString(rawData, "blendMode", "normal").toLowerCase();
+        particle.blendMode = particleRawString(rawData, "blendMode", "normal").toLowerCase();
         particle.maxParticles = Math.max(1, Math.min(10000, Math.floor(num("maxParticles", 500))));
         particle.seed = Math.floor(num("seed", 1));
         const rotationSpeed = range(rawData.rotationSpeed, 0.0, 0.0);
         particle.rotationSpeedMin = rotationSpeed[0];
         particle.rotationSpeedMax = rotationSpeed[1];
-        particle.randomRotation = (ObjectDataParser as any)._getBoolean(rawData, "randomRotation", false);
+        particle.randomRotation = particleRawBoolean(rawData, "randomRotation", false);
 
         const appearance = rawData.appearance;
         if (appearance && typeof appearance === "object") {
-            particle.appearance.type = (ObjectDataParser as any)._getString(appearance, "type", "builtin").toLowerCase();
-            particle.appearance.name = (ObjectDataParser as any)._getString(appearance, "name", "softCircle");
-            particle.appearance.shape = (ObjectDataParser as any)._getString(appearance, "shape", "");
-            particle.appearance.bake = (ObjectDataParser as any)._getBoolean(appearance, "bake", true);
+            particle.appearance.type = particleRawString(appearance, "type", "builtin").toLowerCase();
+            particle.appearance.name = particleRawString(appearance, "name", "softCircle");
+            particle.appearance.shape = particleRawString(appearance, "shape", "");
+            particle.appearance.bake = particleRawBoolean(appearance, "bake", true);
         }
         else if (typeof rawData.texture === "string") { // Tolerated shorthand.
             particle.appearance.type = "texture";

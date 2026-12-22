@@ -963,40 +963,6 @@ namespace dragonBones {
             }
         }
 
-        protected _copyShapePaths(rawShape: any, shape: ShapeData): void {
-            if (rawShape.paths) {
-                for (const rawPath of rawShape.paths) {
-                    // Deep copy: shared definitions must not be mutated through
-                    // the raw data, and instance overrides are applied at
-                    // render time instead of editing these styles.
-                    const path: ShapePath = {
-                        indexes: rawPath.indexes ? rawPath.indexes.slice() : [],
-                        style: {}
-                    };
-
-                    if (rawPath.style) {
-                        if (rawPath.style.fill) {
-                            path.style.fill = {
-                                color: rawPath.style.fill.color,
-                                opacity: rawPath.style.fill.opacity
-                            };
-                        }
-
-                        if (rawPath.style.stroke) {
-                            path.style.stroke = {
-                                color: rawPath.style.stroke.color,
-                                opacity: rawPath.style.stroke.opacity,
-                                width: rawPath.style.stroke.width,
-                                type: rawPath.style.stroke.type
-                            };
-                        }
-                    }
-
-                    shape.paths.push(path);
-                }
-            }
-        }
-
         protected _parseParticleDefinition(rawData: any, scale: number): ParticleData {
             if (particleDefinitionParser !== null) {
                 return particleDefinitionParser(rawData, scale);
@@ -1009,17 +975,7 @@ namespace dragonBones {
         }
 
         protected _parseShapeDefinition(rawData: any, scale: number): ShapeData {
-            const shape = BaseObject.borrowObject(ShapeData);
-            shape.name = ObjectDataParser._getString(rawData, DataParser.NAME, "");
-            shape.isShared = true;
-
-            const rawVertices = (rawData[DataParser.VERTICES] || []) as Array<number>;
-            for (let i = 0, l = rawVertices.length; i < l; ++i) {
-                shape.vertices.push(rawVertices[i] * scale);
-            }
-
-            this._copyShapePaths(rawData, shape);
-            return shape;
+            return parseShapeDefinition(rawData, scale);
         }
 
         protected _cacheShapePoses(rawData: any, shapeDisplay: ShapeDisplayData): void {
@@ -1059,16 +1015,8 @@ namespace dragonBones {
             }
 
             // Legacy inline shape: { vertices, paths } embedded in the display.
-            const shape = BaseObject.borrowObject(ShapeData);
-            shape.name = ObjectDataParser._getString(rawShape, DataParser.NAME, "");
-            const scale = this._armature.scale;
-            const rawVertices = (rawShape[DataParser.VERTICES] || []) as Array<number>;
-
-            for (let i = 0, l = rawVertices.length; i < l; ++i) {
-                shape.vertices.push(rawVertices[i] * scale);
-            }
-
-            this._copyShapePaths(rawShape, shape);
+            const shape = parseShapeDefinition(rawShape, this._armature.scale);
+            shape.isShared = false;
 
             // Vertices live inside the shape object, weights and poses on the display.
             this._parseGeometry(rawShape, shapeDisplay.geometry, rawData);
