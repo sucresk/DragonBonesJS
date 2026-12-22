@@ -24,8 +24,8 @@ namespace dragonBones {
     /**
      * @private
      */
-    interface FsmInputState {
-        data: FsmInputData;
+    interface FsmVariableState {
+        data: FsmVariableData;
         value: any;
         triggered: boolean;
     }
@@ -40,7 +40,7 @@ namespace dragonBones {
     }
     /**
      * - A running state machine instance bound to one armature
-     *   (`armature.fsm`). Host code only sets inputs; the instance
+     *   (`armature.fsm`). Host code only sets variables; the instance
      *   evaluates transitions once per armature advance (before the
      *   animation advances) and drives the underlying animation player.
      *
@@ -73,7 +73,7 @@ namespace dragonBones {
 
         private readonly _armature: Armature;
         private readonly _data: FsmData;
-        private readonly _inputs: Map<FsmInputState> = {};
+        private readonly _variables: Map<FsmVariableState> = {};
         private readonly _layers: Array<FsmLayerState> = [];
         private _started: boolean = false;
 
@@ -84,8 +84,8 @@ namespace dragonBones {
             this._armature = armature;
             this._data = data;
 
-            for (const input of data.inputs) {
-                this._inputs[input.name] = { data: input, value: input.defaultValue, triggered: false };
+            for (const variable of data.variables) {
+                this._variables[variable.name] = { data: variable, value: variable.defaultValue, triggered: false };
             }
             for (let i = 0; i < data.layers.length; ++i) {
                 const layer = data.layers[i];
@@ -111,90 +111,90 @@ namespace dragonBones {
         private _warn(message: string): void {
             console.warn("FSM \"" + this._data.name + "\" on armature \"" + this._armature.name + "\": " + message);
         }
-        private _getInput(name: string, type: string): FsmInputState | null {
-            const input = this._inputs[name];
-            if (input === undefined) {
-                this._warn("unknown input \"" + name + "\", ignored.");
+        private _getVariable(name: string, type: string): FsmVariableState | null {
+            const variable = this._variables[name];
+            if (variable === undefined) {
+                this._warn("unknown variable \"" + name + "\", ignored.");
                 return null;
             }
-            if (input.data.type !== type) {
-                this._warn("input \"" + name + "\" is " + input.data.type + ", not " + type + ", ignored.");
+            if (variable.data.type !== type) {
+                this._warn("variable \"" + name + "\" is " + variable.data.type + ", not " + type + ", ignored.");
                 return null;
             }
-            return input;
+            return variable;
         }
         /**
-         * - Set a number input. Evaluated on the next armature advance.
+         * - Set a number variable. Evaluated on the next armature advance.
          * @version DragonBones 6.0
          * @language en_US
          */
         public setNumber(name: string, value: number): void {
-            const input = this._getInput(name, "number");
-            if (input === null) {
+            const variable = this._getVariable(name, "number");
+            if (variable === null) {
                 return;
             }
             if (typeof value !== "number" || !isFinite(value)) {
                 this._warn("setNumber(\"" + name + "\") value is not a finite number, ignored.");
                 return;
             }
-            input.value = value;
+            variable.value = value;
         }
         public getNumber(name: string): number {
-            const input = this._getInput(name, "number");
-            return input === null ? 0 : input.value;
+            const variable = this._getVariable(name, "number");
+            return variable === null ? 0 : variable.value;
         }
         public setBool(name: string, value: boolean): void {
-            const input = this._getInput(name, "boolean");
-            if (input === null) {
+            const variable = this._getVariable(name, "boolean");
+            if (variable === null) {
                 return;
             }
-            input.value = value === true;
+            variable.value = value === true;
         }
         public getBool(name: string): boolean {
-            const input = this._getInput(name, "boolean");
-            return input === null ? false : input.value === true;
+            const variable = this._getVariable(name, "boolean");
+            return variable === null ? false : variable.value === true;
         }
         public setString(name: string, value: string): void {
-            const input = this._getInput(name, "string");
-            if (input === null) {
+            const variable = this._getVariable(name, "string");
+            if (variable === null) {
                 return;
             }
             if (typeof value !== "string") {
                 this._warn("setString(\"" + name + "\") value is not a string, ignored.");
                 return;
             }
-            input.value = value;
+            variable.value = value;
         }
         public getString(name: string): string {
-            const input = this._getInput(name, "string");
-            return input === null ? "" : input.value;
+            const variable = this._getVariable(name, "string");
+            return variable === null ? "" : variable.value;
         }
         public setEnum(name: string, value: string): void {
-            const input = this._getInput(name, "enum");
-            if (input === null) {
+            const variable = this._getVariable(name, "enum");
+            if (variable === null) {
                 return;
             }
-            if (input.data.values.indexOf(value) < 0) {
-                this._warn("setEnum(\"" + name + "\", \"" + value + "\") is not one of [" + input.data.values.join(", ") + "], ignored.");
+            if (variable.data.values.indexOf(value) < 0) {
+                this._warn("setEnum(\"" + name + "\", \"" + value + "\") is not one of [" + variable.data.values.join(", ") + "], ignored.");
                 return;
             }
-            input.value = value;
+            variable.value = value;
         }
         public getEnum(name: string): string {
-            const input = this._getInput(name, "enum");
-            return input === null ? "" : input.value;
+            const variable = this._getVariable(name, "enum");
+            return variable === null ? "" : variable.value;
         }
         /**
-         * - Fire a trigger input. It is visible to every layer during the
+         * - Fire a trigger variable. It is visible to every layer during the
          *   next evaluation and cleared afterwards, whether or not any
          *   transition consumed it.
          * @version DragonBones 6.0
          * @language en_US
          */
         public fireTrigger(name: string): void {
-            const input = this._getInput(name, "trigger");
-            if (input !== null) {
-                input.triggered = true;
+            const variable = this._getVariable(name, "trigger");
+            if (variable !== null) {
+                variable.triggered = true;
             }
         }
         /**
@@ -237,16 +237,16 @@ namespace dragonBones {
             this._warn("gotoState: unknown layer \"" + layerName + "\", ignored.");
         }
         /**
-         * - Reset inputs to their defaults and every layer to its entry
+         * - Reset variables to their defaults and every layer to its entry
          *   state. Fires onStateChange for layers that change.
          * @version DragonBones 6.0
          * @language en_US
          */
         public reset(): void {
-            for (const name in this._inputs) {
-                const input = this._inputs[name];
-                input.value = input.data.defaultValue;
-                input.triggered = false;
+            for (const name in this._variables) {
+                const variable = this._variables[name];
+                variable.value = variable.data.defaultValue;
+                variable.triggered = false;
             }
             const wasStarted = this._started;
             this._started = true;
@@ -270,8 +270,8 @@ namespace dragonBones {
                 this._evaluateLayer(layer);
             }
 
-            for (const name in this._inputs) {
-                this._inputs[name].triggered = false;
+            for (const name in this._variables) {
+                this._variables[name].triggered = false;
             }
         }
 
@@ -373,35 +373,35 @@ namespace dragonBones {
             return progress < 0 ? 0 : progress > 1 ? 1 : progress;
         }
         private _evalCondition(condition: FsmConditionData): boolean {
-            const input = this._inputs[condition.input];
-            if (input === undefined) {
-                return false; // Declared-input check happens at parse time.
+            const variable = this._variables[condition.variable];
+            if (variable === undefined) {
+                return false; // Declared-variable check happens at parse time.
             }
             const op = condition.op;
             const value = condition.value;
-            switch (input.data.type) {
+            switch (variable.data.type) {
                 case "trigger":
                     if (op === "triggered") {
-                        return input.triggered;
+                        return variable.triggered;
                     }
                     break;
                 case "boolean":
-                    if (op === "==") { return input.value === (value === true); }
-                    if (op === "!=") { return input.value !== (value === true); }
+                    if (op === "==") { return variable.value === (value === true); }
+                    if (op === "!=") { return variable.value !== (value === true); }
                     break;
                 case "number":
                     if (typeof value !== "number") { break; }
-                    if (op === "==") { return input.value === value; }
-                    if (op === "!=") { return input.value !== value; }
-                    if (op === ">") { return input.value > value; }
-                    if (op === ">=") { return input.value >= value; }
-                    if (op === "<") { return input.value < value; }
-                    if (op === "<=") { return input.value <= value; }
+                    if (op === "==") { return variable.value === value; }
+                    if (op === "!=") { return variable.value !== value; }
+                    if (op === ">") { return variable.value > value; }
+                    if (op === ">=") { return variable.value >= value; }
+                    if (op === "<") { return variable.value < value; }
+                    if (op === "<=") { return variable.value <= value; }
                     break;
                 case "string":
                 case "enum":
-                    if (op === "==") { return input.value === value; }
-                    if (op === "!=") { return input.value !== value; }
+                    if (op === "==") { return variable.value === value; }
+                    if (op === "!=") { return variable.value !== value; }
                     break;
             }
             // Illegal op/type combination: validated and warned once at

@@ -1,9 +1,9 @@
 # LoongBones 状态机（FSM）格式 v1
 
-状态机做决策、不做播放：宿主代码把参数喂给 `armature.fsm`，
+状态机做决策、不做播放：宿主代码把变量值喂给 `armature.fsm`，
 状态机决定当前播哪个动画、用哪个图层混合，播放仍走既有
 AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
-（图层、Any State、exit time、过渡时长、全局输入），数据格式与
+（图层、Any State、exit time、过渡时长、全局变量），数据格式与
 实现为 LoongBones 自有。
 
 覆盖场景：游戏角色（移动 + 表情双层）、虚拟主播（身体 + 表情）、
@@ -17,7 +17,7 @@ AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
 每个 armature 用 `armature[].fsm` 按名引用一份；无引用则
 `armature.fsm === null`；引用了不存在的定义时警告、不崩溃，
 该骨架无状态机运行。多个 armature 可共享同一份定义，各自独立
-运行（输入值互不影响）。
+运行（变量值互不影响）。
 
 ```json
 {
@@ -27,7 +27,7 @@ AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
   "fsm": [
     {
       "name": "hero",
-      "inputs": [
+      "variables": [
         { "name": "speed", "type": "number", "default": 0 },
         { "name": "isGrounded", "type": "boolean", "default": true },
         { "name": "attack", "type": "trigger" },
@@ -44,11 +44,11 @@ AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
           ],
           "transitions": [
             { "from": "idle", "to": "run", "duration": 0.2,
-              "conditions": [{ "input": "speed", "op": ">", "value": 0.1 }] },
+              "conditions": [{ "variable": "speed", "op": ">", "value": 0.1 }] },
             { "from": "*", "to": "attack", "duration": 0.1, "priority": 10,
               "conditions": [
-                { "input": "attack", "op": "triggered" },
-                { "input": "isGrounded", "op": "==", "value": true }
+                { "variable": "attack", "op": "triggered" },
+                { "variable": "isGrounded", "op": "==", "value": true }
               ] },
             { "from": "attack", "to": "idle", "duration": 0.15,
               "exitTime": 1.0, "conditions": [] }
@@ -63,9 +63,9 @@ AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
           ],
           "transitions": [
             { "from": "*", "to": "happy", "duration": 0.1,
-              "conditions": [{ "input": "mood", "op": "==", "value": "happy" }] },
+              "conditions": [{ "variable": "mood", "op": "==", "value": "happy" }] },
             { "from": "*", "to": "neutral", "duration": 0.1,
-              "conditions": [{ "input": "mood", "op": "==", "value": "neutral" }] }
+              "conditions": [{ "variable": "mood", "op": "==", "value": "neutral" }] }
           ]
         }
       ]
@@ -85,20 +85,26 @@ AnimationState 体系。设计参考 Rive / Unity Animator 的通用概念
 （与 Shape / 粒子定义库同一条侧车路径），二进制数组不变。
 编辑器导出清单见 `docs/BINARY_FORMAT.md` 的同类条目。
 
-`compatibleVersion` 首发数值**待定**（未拍板）：runtime 解析侧
-接受带 `fsm` 的 6.0 数据，不擅自改版本标记语义；编辑器在数值
-拍板前不要写死新版本号。
+`compatibleVersion` 口径（已拍板）：它是能完整播放该数据的最低
+runtime 版本。带 `fsm` 的数据必须标 fsm 首发 runtime 的版本
+（具体数值等发版时定），未用 fsm 的数据按既有规则可标低版本；
+不得为了兼容把带 fsm 的数据标 5.x，旧 runtime 会静默不跑状态机。
+runtime 解析侧接受带 `fsm` 的 6.0 数据。
 
-## inputs（全局参数）
+## variables（变量）
 
-参数在定义里全局声明一份，所有图层共享，API 不带 layerId。
+变量在定义里声明一份，所有图层共享，API 不带 layerId。
+字段名只认 `variables` / condition 的 `variable`，不兼容旧名
+`inputs` / `input`（状态机全新、无用户旧数据）。
 
 | 字段 | 说明 |
 |---|---|
-| `name` | 参数名，定义内唯一 |
-| `type` | `boolean` / `number` / `trigger` / `string` / `enum` |
+| `name` | 变量名，定义内唯一 |
+| `type` | `boolean` / `number` / `trigger` / `string` / `enum`（trigger 是事件，只在 conditions 以 triggered 出现） |
 | `default` | 缺省值；缺省时 boolean=false、number=0、string=""、enum=values[0]；trigger 无值 |
 | `values` | 仅 enum：合法值列表，default 必须是其中之一 |
+| `scope` | 预留：`fsm`（本期实现）/ `armature` / `global`（后两者本期不实现，出现时警告并按 fsm 处理）；缺省 `fsm` |
+| `bind` | 预留表达式字符串（语义用度）：本期只解析保存、不求值，出现时警告一次、变量保持 default；未来求值时骨骼属性读上帧快照 |
 
 ## layers（并行图层）
 
@@ -150,7 +156,7 @@ group，也不要在状态机图层上手动播动画打架——状态机拥有
 | `self` | 默认 false：自转移（to == 当前）跳过；true 时允许重播 |
 | `conditions` | 条件数组，AND 语义；空数组 = 无条件（配合 exitTime 用） |
 
-condition：`{ input, op, value }`，op 按参数类型限定：
+condition：`{ variable, op, value }`，op 按变量类型限定：
 
 | 类型 | op |
 |---|---|
@@ -207,8 +213,8 @@ fsm.reset(); // 参数回默认、各层回入口
 ## 错误策略
 
 - **加载期结构错误**：收集全部问题后抛错（一条列清），包括
-  重复的 input/layer/state/定义名、entry/from/to/condition
-  引用的 input 不存在、enum default 或 condition value 非法、
+  重复的 variable/layer/state/定义名、entry/from/to/condition
+  引用的 variable 不存在、enum default 或 condition value 非法、
   duration 为负、exitTime 越界、clip 缺 animation、空
   layers/states、playTimes/timeScale 非法、boneMask 条目不是
   字符串。编辑器导出校验应拦截同类问题，不要把坏数据写出。
@@ -232,5 +238,5 @@ fsm.reset(); // 参数回默认、各层回入口
 2. `.dbbin` 把同样两处写进头 JSON，二进制数组不变。
 3. 节点坐标、颜色等编辑器私有数据只存工程文件，导出时剥离。
 4. 导出前按“加载期结构错误”清单全量校验，有错拦截并定位。
-5. `compatibleVersion` 首发数值待拍板，拍板前不要写死新值。
+5. `compatibleVersion` 按口径标能完整播放该数据的最低 runtime 版本：带 fsm 标 fsm 首发版本（数值发版时定）、不得标 5.x，未用 fsm 按既有规则。
 6. 不要生成 `blend1d` 状态与 `listeners`（v1 runtime 不执行）。

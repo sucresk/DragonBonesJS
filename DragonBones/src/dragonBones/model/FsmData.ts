@@ -22,28 +22,37 @@
  */
 namespace dragonBones {
     /**
-     * - A state machine input (parameter) definition. Inputs are declared
+     * - A state machine variable definition. Variables are declared
      *   once per fsm definition and shared by all of its layers.
+     *   `scope`/`bind` are reserved for the variable system: this
+     *   release only implements fsm scope with host-fed values, so a
+     *   non-fsm scope warns and is treated as fsm, and a bind
+     *   expression is stored verbatim but not evaluated (the variable
+     *   keeps its default value) until bind evaluation ships.
      * @version DragonBones 6.0
      * @language en_US
      */
-    export interface FsmInputData {
+    export interface FsmVariableData {
         name: string;
         /** "boolean" | "number" | "trigger" | "string" | "enum" */
         type: string;
         /** Default value (resolved at parse time; unused for trigger). */
         defaultValue: any;
-        /** Allowed values, enum inputs only. */
+        /** Allowed values, enum variables only. */
         values: Array<string>;
+        /** Reserved: "fsm" (implemented) | "armature" | "global" (stored, treated as "fsm" with a warning). */
+        scope: string;
+        /** Reserved bind expression, stored verbatim, not evaluated yet; "" when absent. */
+        bind: string;
     }
     /**
-     * - A single transition condition: `{ input, op, value }`.
-     *   The operator set depends on the input type (see docs/FSM_FORMAT.md).
+     * - A single transition condition: `{ variable, op, value }`.
+     *   The operator set depends on the variable type (see docs/FSM_FORMAT.md).
      * @version DragonBones 6.0
      * @language en_US
      */
     export interface FsmConditionData {
-        input: string;
+        variable: string;
         op: string;
         value: any;
     }
@@ -131,7 +140,7 @@ namespace dragonBones {
         /**
          * @private
          */
-        public readonly inputs: Array<FsmInputData> = [];
+        public readonly variables: Array<FsmVariableData> = [];
         /**
          * @private
          */
@@ -139,7 +148,7 @@ namespace dragonBones {
 
         protected _onClear(): void {
             this.name = "";
-            this.inputs.length = 0;
+            this.variables.length = 0;
             this.layers.length = 0;
         }
         /**
@@ -164,76 +173,91 @@ namespace dragonBones {
                 errors.push(path + ": missing name");
             }
 
-            // Inputs.
-            const inputMap: Map<FsmInputData> = {};
-            const rawInputs = Array.isArray(rawData.inputs) ? rawData.inputs : [];
-            if (rawData.inputs !== undefined && !Array.isArray(rawData.inputs)) {
-                errors.push(path + ".inputs: not an array");
+            // Variables.
+            const variableMap: Map<FsmVariableData> = {};
+            const rawVariables = Array.isArray(rawData.variables) ? rawData.variables : [];
+            if (rawData.variables !== undefined && !Array.isArray(rawData.variables)) {
+                errors.push(path + ".variables: not an array");
             }
-            for (let i = 0; i < rawInputs.length; ++i) {
-                const raw = rawInputs[i];
-                const inputPath = path + ".inputs[" + i + "]";
+            for (let i = 0; i < rawVariables.length; ++i) {
+                const raw = rawVariables[i];
+                const variablePath = path + ".variables[" + i + "]";
                 if (raw === null || typeof raw !== "object" || typeof raw.name !== "string" || raw.name.length === 0) {
-                    errors.push(inputPath + ": missing name");
+                    errors.push(variablePath + ": missing name");
                     continue;
                 }
-                if (raw.name in inputMap) {
-                    errors.push(inputPath + ": duplicate input name \"" + raw.name + "\"");
+                if (raw.name in variableMap) {
+                    errors.push(variablePath + ": duplicate variable name \"" + raw.name + "\"");
                     continue;
                 }
                 let type = typeof raw.type === "string" ? raw.type : "";
                 if (type !== "boolean" && type !== "number" && type !== "trigger" && type !== "string" && type !== "enum") {
-                    console.warn("FSM " + path + ": unknown input type \"" + type + "\" for \"" + raw.name + "\", treated as string.");
+                    console.warn("FSM " + path + ": unknown variable type \"" + type + "\" for \"" + raw.name + "\", treated as string.");
                     type = "string";
                 }
-                const input: FsmInputData = { name: raw.name, type: type, defaultValue: null, values: [] };
+                let scope = typeof raw.scope === "string" && raw.scope.length > 0 ? raw.scope : "fsm";
+                if (scope !== "fsm") {
+                    console.warn("FSM " + path + ": variable \"" + raw.name + "\" scope \"" + scope + "\" is not implemented yet, treated as fsm.");
+                    scope = "fsm";
+                }
+                let bind = "";
+                if (raw.bind !== undefined) {
+                    if (typeof raw.bind === "string" && raw.bind.length > 0) {
+                        bind = raw.bind;
+                        console.warn("FSM " + path + ": variable \"" + raw.name + "\" bind expression is not evaluated yet, variable keeps its default value.");
+                    }
+                    else {
+                        errors.push(variablePath + " (" + raw.name + "): bind is not a non-empty string");
+                    }
+                }
+                const variable: FsmVariableData = { name: raw.name, type: type, defaultValue: null, values: [], scope: scope, bind: bind };
                 if (type === "enum") {
                     if (!Array.isArray(raw.values) || raw.values.length === 0) {
-                        errors.push(inputPath + " (" + raw.name + "): enum values missing or empty");
+                        errors.push(variablePath + " (" + raw.name + "): enum values missing or empty");
                     }
                     else {
                         for (const value of raw.values) {
                             if (typeof value !== "string" || value.length === 0) {
-                                errors.push(inputPath + " (" + raw.name + "): enum value is not a non-empty string");
+                                errors.push(variablePath + " (" + raw.name + "): enum value is not a non-empty string");
                             }
-                            else if (input.values.indexOf(value) >= 0) {
-                                errors.push(inputPath + " (" + raw.name + "): duplicate enum value \"" + value + "\"");
+                            else if (variable.values.indexOf(value) >= 0) {
+                                errors.push(variablePath + " (" + raw.name + "): duplicate enum value \"" + value + "\"");
                             }
                             else {
-                                input.values.push(value);
+                                variable.values.push(value);
                             }
                         }
                     }
-                    input.defaultValue = input.values.length > 0 ? input.values[0] : "";
+                    variable.defaultValue = variable.values.length > 0 ? variable.values[0] : "";
                     if (raw.default !== undefined) {
-                        if (input.values.indexOf(raw.default) >= 0) {
-                            input.defaultValue = raw.default;
+                        if (variable.values.indexOf(raw.default) >= 0) {
+                            variable.defaultValue = raw.default;
                         }
                         else {
-                            errors.push(inputPath + " (" + raw.name + "): default \"" + raw.default + "\" is not in enum values");
+                            errors.push(variablePath + " (" + raw.name + "): default \"" + raw.default + "\" is not in enum values");
                         }
                     }
                 }
                 else if (type === "boolean") {
-                    input.defaultValue = raw.default === undefined ? false : raw.default === true;
+                    variable.defaultValue = raw.default === undefined ? false : raw.default === true;
                     if (raw.default !== undefined && typeof raw.default !== "boolean") {
-                        errors.push(inputPath + " (" + raw.name + "): default is not a boolean");
+                        errors.push(variablePath + " (" + raw.name + "): default is not a boolean");
                     }
                 }
                 else if (type === "number") {
-                    input.defaultValue = typeof raw.default === "number" && isFinite(raw.default) ? raw.default : 0;
+                    variable.defaultValue = typeof raw.default === "number" && isFinite(raw.default) ? raw.default : 0;
                     if (raw.default !== undefined && (typeof raw.default !== "number" || !isFinite(raw.default))) {
-                        errors.push(inputPath + " (" + raw.name + "): default is not a finite number");
+                        errors.push(variablePath + " (" + raw.name + "): default is not a finite number");
                     }
                 }
                 else if (type === "string") {
-                    input.defaultValue = typeof raw.default === "string" ? raw.default : "";
+                    variable.defaultValue = typeof raw.default === "string" ? raw.default : "";
                     if (raw.default !== undefined && typeof raw.default !== "string") {
-                        errors.push(inputPath + " (" + raw.name + "): default is not a string");
+                        errors.push(variablePath + " (" + raw.name + "): default is not a string");
                     }
                 }
-                inputMap[input.name] = input;
-                data.inputs.push(input);
+                variableMap[variable.name] = variable;
+                data.variables.push(variable);
             }
 
             // Layers.
@@ -419,23 +443,23 @@ namespace dragonBones {
                     for (let ci = 0; ci < rawConditions.length; ++ci) {
                         const rawCondition = rawConditions[ci];
                         const conditionPath = transitionPath + ".conditions[" + ci + "]";
-                        if (rawCondition === null || typeof rawCondition !== "object" || typeof rawCondition.input !== "string") {
-                            errors.push(conditionPath + ": missing input");
+                        if (rawCondition === null || typeof rawCondition !== "object" || typeof rawCondition.variable !== "string") {
+                            errors.push(conditionPath + ": missing variable");
                             continue;
                         }
-                        const input = inputMap[rawCondition.input];
-                        if (input === undefined) {
-                            errors.push(conditionPath + ": input \"" + rawCondition.input + "\" is not declared");
+                        const variable = variableMap[rawCondition.variable];
+                        if (variable === undefined) {
+                            errors.push(conditionPath + ": variable \"" + rawCondition.variable + "\" is not declared");
                             continue;
                         }
                         const op = typeof rawCondition.op === "string" ? rawCondition.op : "";
-                        // Validate op against the input type once, here at
+                        // Validate op against the variable type once, here at
                         // parse time. An illegal combination degrades to a
                         // permanently false condition; warning here (once)
                         // instead of in per-frame evaluation keeps bad data
                         // from flooding the log at frame rate.
                         let opLegal = false;
-                        switch (input.type) {
+                        switch (variable.type) {
                             case "trigger":
                                 opLegal = op === "triggered";
                                 break;
@@ -450,12 +474,12 @@ namespace dragonBones {
                                 break;
                         }
                         if (!opLegal) {
-                            console.warn("FSM " + conditionPath + ": illegal condition op \"" + op + "\" for " + input.type + " input \"" + input.name + "\", condition treated as false.");
+                            console.warn("FSM " + conditionPath + ": illegal condition op \"" + op + "\" for " + variable.type + " input \"" + variable.name + "\", condition treated as false.");
                         }
-                        if (input.type === "enum" && (op === "==" || op === "!=") && input.values.indexOf(rawCondition.value) < 0) {
-                            errors.push(conditionPath + ": value \"" + rawCondition.value + "\" is not in enum \"" + input.name + "\" values");
+                        if (variable.type === "enum" && (op === "==" || op === "!=") && variable.values.indexOf(rawCondition.value) < 0) {
+                            errors.push(conditionPath + ": value \"" + rawCondition.value + "\" is not in enum \"" + variable.name + "\" values");
                         }
-                        conditions.push({ input: rawCondition.input, op: op, value: rawCondition.value });
+                        conditions.push({ variable: rawCondition.variable, op: op, value: rawCondition.value });
                     }
                     layer.transitions.push({
                         from: from, to: to, duration: duration, exitTime: exitTime,

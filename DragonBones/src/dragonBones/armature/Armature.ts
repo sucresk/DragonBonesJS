@@ -953,7 +953,7 @@ namespace dragonBones {
         /**
          * - The state machine instance, or null when this armature does
          *   not reference an fsm definition. Host code drives the
-         *   character by setting inputs on it, e.g.
+         *   character by setting variables on it, e.g.
          *   `armature.fsm.setNumber("speed", v)`.
          * @see dragonBones.FsmInstance
          * @version DragonBones 6.0

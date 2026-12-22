@@ -316,7 +316,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
     frameRate: 30, name: "binfsm", version: "6.0", compatibleVersion: "6.0",
     fsm: [{
       name: "binHero",
-      inputs: [{ name: "speed", type: "number", default: 0 }],
+      variables: [{ name: "speed", type: "number", default: 0 }],
       layers: [{
         name: "movement", entry: "idle",
         states: [
@@ -324,8 +324,8 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBo
           { name: "run", kind: "clip", animation: "anim", loop: true, timeScale: 2 },
         ],
         transitions: [
-          { from: "idle", to: "run", duration: 0.1, conditions: [{ input: "speed", op: ">", value: 0.1 }] },
-          { from: "run", to: "idle", duration: 0.1, conditions: [{ input: "speed", op: "<=", value: 0.1 }] },
+          { from: "idle", to: "run", duration: 0.1, conditions: [{ variable: "speed", op: ">", value: 0.1 }] },
+          { from: "run", to: "idle", duration: 0.1, conditions: [{ variable: "speed", op: "<=", value: 0.1 }] },
         ],
       }],
     }],
@@ -518,7 +518,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
       tolerated = false;
     }
     check("fsm unknown/illegal API calls tolerated", tolerated);
-    check("fsm string input roundtrip", (fsm.setString("weapon", "bow"), fsm.getString("weapon") === "bow"));
+    check("fsm string variable roundtrip", (fsm.setString("weapon", "bow"), fsm.getString("weapon") === "bow"));
 
     armature.dispose();
     data.returnToPool();
@@ -551,7 +551,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
       const raw = readDemoData();
       raw.fsm = [{
         name: "arb",
-        inputs: [{ name: "speed", type: "number", default: 0 }],
+        variables: [{ name: "speed", type: "number", default: 0 }],
         layers: [{
           name: "main", entry: "idle",
           states: [
@@ -560,8 +560,8 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
             { name: "attack", kind: "clip", animation: "attack", loop: false },
           ],
           transitions: [
-            { from: "idle", to: "run", conditions: [{ input: "speed", op: ">", value: 0 }] },
-            { from: "idle", to: "attack", priority: diePriority, conditions: [{ input: "speed", op: ">", value: 0 }] },
+            { from: "idle", to: "run", conditions: [{ variable: "speed", op: ">", value: 0 }] },
+            { from: "idle", to: "attack", priority: diePriority, conditions: [{ variable: "speed", op: ">", value: 0 }] },
           ],
         }],
       }];
@@ -643,14 +643,14 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
     const raw = readDemoData();
     raw.fsm = [{
       name: "broken",
-      inputs: [
+      variables: [
         { name: "mood", type: "enum", values: ["a"], default: "b" },
         { name: "mood", type: "number" },
       ],
       layers: [{
         name: "main", entry: "nope",
         states: [{ name: "idle", kind: "clip", animation: "idle" }],
-        transitions: [{ from: "idle", to: "gone", duration: -1, conditions: [{ input: "ghost", op: "==", value: 1 }] }],
+        transitions: [{ from: "idle", to: "gone", duration: -1, conditions: [{ variable: "ghost", op: "==", value: 1 }] }],
       }],
     }];
     raw.armature[0].fsm = "broken";
@@ -661,7 +661,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
       message = error.message;
     }
     check("fsm structural errors collected and thrown",
-      message.includes("duplicate input") && message.includes("entry state") &&
+      message.includes("duplicate variable") && message.includes("entry state") &&
       message.includes("to state") && message.includes("duration") &&
       message.includes("not declared") && message.includes("not in enum values"));
   }
@@ -672,7 +672,7 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
     const raw = readDemoData();
     raw.fsm = [{
       name: "badops",
-      inputs: [
+      variables: [
         { name: "speed", type: "number", default: 0 },
         { name: "flag", type: "boolean", default: false },
       ],
@@ -684,9 +684,9 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
           { name: "attack", kind: "clip", animation: "attack", loop: false },
         ],
         transitions: [
-          { from: "idle", to: "run", conditions: [{ input: "speed", op: "triggered" }] },
-          { from: "idle", to: "run", conditions: [{ input: "flag", op: ">", value: 1 }] },
-          { from: "idle", to: "attack", conditions: [{ input: "flag", op: "==", value: true }] },
+          { from: "idle", to: "run", conditions: [{ variable: "speed", op: "triggered" }] },
+          { from: "idle", to: "run", conditions: [{ variable: "flag", op: ">", value: 1 }] },
+          { from: "idle", to: "attack", conditions: [{ variable: "flag", op: "==", value: true }] },
         ],
       }],
     }];
@@ -716,6 +716,78 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
         built.data.returnToPool();
       }
     }
+  }
+
+  // Reserved variable scope/bind: parsed and stored, not evaluated yet.
+  // Non-fsm scope warns and is treated as fsm; bind warns once and the
+  // variable keeps its default. Old field names (inputs/input) are not
+  // read at all (no legacy data exists).
+  {
+    const raw = readDemoData();
+    raw.fsm = [{
+      name: "reserved",
+      variables: [
+        { name: "speed", type: "number", default: 0, scope: "global" },
+        { name: "lean", type: "number", default: 7, bind: "sin(time * 2) * 15" },
+      ],
+      layers: [{
+        name: "main", entry: "idle",
+        states: [
+          { name: "idle", kind: "clip", animation: "idle", loop: true },
+          { name: "run", kind: "clip", animation: "idle", loop: true },
+        ],
+        transitions: [
+          { from: "idle", to: "run", conditions: [{ variable: "speed", op: ">", value: 0.1 }] },
+        ],
+      }],
+    }];
+    raw.armature[0].fsm = "reserved";
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    let built = null;
+    try {
+      built = buildArmature(db, raw);
+      check("fsm non-fsm scope warned once at load",
+        warnings.filter((w) => w.includes("scope") && w.includes("treated as fsm")).length === 1);
+      check("fsm bind warned once at load",
+        warnings.filter((w) => w.includes("bind expression is not evaluated")).length === 1);
+      advance(built.armature, 30);
+      check("fsm bind variable keeps default (not evaluated)",
+        built.armature.fsm.getNumber("lean") === 7);
+      check("fsm scope/bind warnings do not repeat per frame",
+        warnings.filter((w) => w.includes("treated as fsm") || w.includes("not evaluated")).length === 2);
+      built.armature.fsm.setNumber("speed", 5);
+      advance(built.armature, 1);
+      check("fsm non-fsm scope variable still works as fsm variable",
+        built.armature.fsm.getCurrentState("main") === "run");
+    } finally {
+      console.warn = originalWarn;
+      if (built !== null) {
+        built.armature.dispose();
+        built.data.returnToPool();
+      }
+    }
+
+    const legacy = readDemoData();
+    legacy.fsm = [{
+      name: "legacy",
+      inputs: [{ name: "speed", type: "number", default: 0 }],
+      layers: [{
+        name: "main", entry: "idle",
+        states: [{ name: "idle", kind: "clip", animation: "idle", loop: true }],
+        transitions: [{ from: "idle", to: "idle", conditions: [{ input: "speed", op: ">", value: 0 }] }],
+      }],
+    }];
+    legacy.armature[0].fsm = "legacy";
+    let legacyMessage = "";
+    try {
+      buildArmature(db, legacy);
+    } catch (error) {
+      legacyMessage = error.message;
+    }
+    check("fsm old inputs/input field names are not read",
+      legacyMessage.includes("missing variable"));
   }
 }
 

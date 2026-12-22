@@ -6,7 +6,7 @@
   core runtime (standard and full builds). Definitions live in the
   top-level `fsm` library and are referenced per armature
   (`armature[].fsm`); `.dbbin` carries them in the header JSON.
-  Global inputs (boolean/number/trigger/string/enum), parallel
+  Global variables (boolean/number/trigger/string/enum; `variables` field, `scope`/`bind` reserved and parsed but not evaluated yet), parallel
   override/additive layers with bone masks, clip/empty states,
   Any State, exit time, priority arbitration and trigger semantics.
   Host code drives it via `armature.fsm`. See `docs/FSM_FORMAT.md`.
