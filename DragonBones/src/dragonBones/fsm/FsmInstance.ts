@@ -404,7 +404,9 @@ namespace dragonBones {
                     if (op === "!=") { return input.value !== value; }
                     break;
             }
-            this._warn("illegal condition op \"" + op + "\" for " + input.data.type + " input \"" + condition.input + "\", treated as false.");
+            // Illegal op/type combination: validated and warned once at
+            // parse time (FsmData.parse); stay silent here so bad data
+            // does not warn every frame.
             return false;
         }
         private _evaluateLayer(layer: FsmLayerState): void {

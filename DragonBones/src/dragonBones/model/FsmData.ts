@@ -147,7 +147,8 @@ namespace dragonBones {
          * Parse and validate one raw fsm definition. Structural problems
          * are collected into `errors` (the caller throws with the full
          * list); recoverable problems (reserved blend1d states, unknown
-         * kinds/types, out-of-range weight) warn and degrade instead.
+         * kinds/types, out-of-range weight, illegal condition ops) warn
+         * once here and degrade instead.
          */
         public static parse(rawData: any, errors: Array<string>): FsmData {
             const data = BaseObject.borrowObject(FsmData);
@@ -428,6 +429,29 @@ namespace dragonBones {
                             continue;
                         }
                         const op = typeof rawCondition.op === "string" ? rawCondition.op : "";
+                        // Validate op against the input type once, here at
+                        // parse time. An illegal combination degrades to a
+                        // permanently false condition; warning here (once)
+                        // instead of in per-frame evaluation keeps bad data
+                        // from flooding the log at frame rate.
+                        let opLegal = false;
+                        switch (input.type) {
+                            case "trigger":
+                                opLegal = op === "triggered";
+                                break;
+                            case "boolean":
+                            case "string":
+                            case "enum":
+                                opLegal = op === "==" || op === "!=";
+                                break;
+                            case "number":
+                                opLegal = typeof rawCondition.value === "number" &&
+                                    (op === "==" || op === "!=" || op === ">" || op === ">=" || op === "<" || op === "<=");
+                                break;
+                        }
+                        if (!opLegal) {
+                            console.warn("FSM " + conditionPath + ": illegal condition op \"" + op + "\" for " + input.type + " input \"" + input.name + "\", condition treated as false.");
+                        }
                         if (input.type === "enum" && (op === "==" || op === "!=") && input.values.indexOf(rawCondition.value) < 0) {
                             errors.push(conditionPath + ": value \"" + rawCondition.value + "\" is not in enum \"" + input.name + "\" values");
                         }

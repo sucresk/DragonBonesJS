@@ -161,7 +161,8 @@ condition：`{ input, op, value }`，op 按参数类型限定：
 没有 `changed`。OR 用多条同 from/to、不同 conditions 的转移
 表达；区间用两条 AND 条件表达；value 只能是字面量（v1 不支持
 与另一参数比较）。enum 的 condition value 必须是声明过的
-values 之一。op 与类型不匹配时该条件恒假并警告。
+values 之一。op 与类型不匹配时该条件恒假，解析期警告一次、
+运行期不逐帧警告。
 
 ## 仲裁语义（单引擎）
 

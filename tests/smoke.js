@@ -665,6 +665,58 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
       message.includes("to state") && message.includes("duration") &&
       message.includes("not declared") && message.includes("not in enum values"));
   }
+
+  // Illegal condition ops: warned once at parse time, silently false
+  // during per-frame evaluation (no log flooding from bad data).
+  {
+    const raw = readDemoData();
+    raw.fsm = [{
+      name: "badops",
+      inputs: [
+        { name: "speed", type: "number", default: 0 },
+        { name: "flag", type: "boolean", default: false },
+      ],
+      layers: [{
+        name: "main", entry: "idle",
+        states: [
+          { name: "idle", kind: "clip", animation: "idle", loop: true },
+          { name: "run", kind: "clip", animation: "idle", loop: true },
+          { name: "attack", kind: "clip", animation: "attack", loop: false },
+        ],
+        transitions: [
+          { from: "idle", to: "run", conditions: [{ input: "speed", op: "triggered" }] },
+          { from: "idle", to: "run", conditions: [{ input: "flag", op: ">", value: 1 }] },
+          { from: "idle", to: "attack", conditions: [{ input: "flag", op: "==", value: true }] },
+        ],
+      }],
+    }];
+    raw.armature[0].fsm = "badops";
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    let built = null;
+    try {
+      built = buildArmature(db, raw);
+      const illegalAtLoad = warnings.filter((w) => w.includes("illegal condition op")).length;
+      check("fsm illegal ops warned once each at load", illegalAtLoad === 2);
+      built.armature.fsm.setNumber("speed", 5);
+      advance(built.armature, 30);
+      check("fsm illegal op conditions stay false",
+        built.armature.fsm.getCurrentState("main") === "idle");
+      check("fsm illegal ops do not warn per frame",
+        warnings.filter((w) => w.includes("illegal condition op")).length === illegalAtLoad);
+      built.armature.fsm.setBool("flag", true);
+      advance(built.armature, 1);
+      check("fsm legal transition unaffected by illegal ops",
+        built.armature.fsm.getCurrentState("main") === "attack");
+    } finally {
+      console.warn = originalWarn;
+      if (built !== null) {
+        built.armature.dispose();
+        built.data.returnToPool();
+      }
+    }
+  }
 }
 
 console.log("\n" + passed + " passed, " + failed + " failed");
