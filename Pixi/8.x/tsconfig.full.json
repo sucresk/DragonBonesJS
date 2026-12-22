@@ -61,6 +61,7 @@
 		"./src/dragonBones/pixi/PixiTextureAtlasData.ts",
 		"./src/dragonBones/pixi/PixiArmatureDisplay.ts",
 		"./src/dragonBones/pixi/PixiSlot.ts",
+		"./src/dragonBones/pixi/PixiParticleEmitter.ts",
 		"./src/dragonBones/pixi/PixiParticle.ts",
 		"./src/dragonBones/pixi/PixiFactory.ts",
 		"./src/dragonBones/pixi/PixiDBBinParser.ts"

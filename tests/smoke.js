@@ -30,18 +30,42 @@ function loadBundle(relativePath) {
   if (!fs.existsSync(file)) {
     throw new Error("missing build output " + relativePath + " (run npm run build:all first)");
   }
+  const point = (x, y) => ({
+    x: x || 0, y: y || 0,
+    set(nx, ny) { this.x = nx || 0; this.y = ny === undefined ? this.x : ny; },
+  });
   class Stub {
-    constructor() {
+    constructor(options) {
       this.children = [];
-      this.scale = { x: 1, y: 1, set() {} };
-      this.position = { x: 0, y: 0, set() {} };
-      this.pivot = { x: 0, y: 0, set() {} };
-      this.skew = { x: 0, y: 0, set() {} };
+      this.scale = point(1, 1);
+      this.position = point(0, 0);
+      this.pivot = point(0, 0);
+      this.skew = point(0, 0);
+      this.anchor = point(0, 0);
+      this.x = 0; this.y = 0; this.rotation = 0;
+      this.alpha = 1; this.visible = true; this.tint = 0xffffff;
+      this.texture = options && options.texture ? options.texture : null;
+      this.scaleX = 1; this.scaleY = 1;
     }
-    addChild(child) { this.children.push(child); return child; }
-    removeChild() {}
+    addChild(child) { this.children.push(child); child.parent = this; return child; }
+    addParticle(child) { this.children.push(child); return child; }
+    removeChild(child) {
+      const index = this.children.indexOf(child);
+      if (index >= 0) { this.children.splice(index, 1); }
+      return child;
+    }
     setTransform() {}
     updateTransform() {}
+    update() {}
+    clear() { return this; }
+    lineStyle() { return this; }
+    beginFill() { return this; }
+    endFill() { return this; }
+    fill() { return this; }
+    stroke() { return this; }
+    moveTo() { return this; }
+    bezierCurveTo() { return this; }
+    destroy() { this.destroyed = true; }
   }
   const sandbox = {
     console,
@@ -54,7 +78,12 @@ function loadBundle(relativePath) {
       SimpleMesh: Stub,
       ParticleContainer: Stub,
       Particle: Stub,
-      Texture: { EMPTY: {}, WHITE: {} },
+      Texture: {
+        EMPTY: { width: 1, height: 1 },
+        WHITE: { width: 16, height: 16 },
+        from() { return { width: 64, height: 64 }; },
+      },
+      Ticker: { shared: { deltaMS: 16.67, add() {}, remove() {} } },
       BLEND_MODES: { NORMAL: 0, ADD: 1, MULTIPLY: 2, SCREEN: 3 },
     },
   };
@@ -325,6 +354,84 @@ for (const bundle of ["Pixi/8.x/out/dragonBones.js", "Pixi/7.x/out/dragonBones.j
     console.log("  error:", error && error.message);
   }
   check(label + " parses particle data without crashing", ok);
+}
+
+
+// --- standalone particle builds: emitter only, no skeletal system ---
+for (const bundle of ["Pixi/8.x/out/dragonBones.particle.js", "Pixi/7.x/out/dragonBones.particle.js"]) {
+  const label = bundle.includes("8.x") ? "pixi8-particle" : "pixi7-particle";
+  const db = loadBundle(bundle);
+  check(label + " exposes PixiParticleEmitter", typeof db.PixiParticleEmitter === "function");
+  check(label + " has no skeletal runtime",
+    typeof db.PixiFactory === "undefined" && typeof db.Armature === "undefined" &&
+    typeof db.BaseFactory === "undefined");
+
+  const definition = {
+    name: "fire", emissionRate: 90, lifetime: [0.4, 0.9], speed: [60, 130],
+    angle: -90, spread: 35, emitter: { shape: "circle", radius: 14 },
+    gravity: [0, -40], size: { start: 42, end: 6 },
+    color: { start: "#ffd27a", end: "#ff4d00", alpha: [0.9, 0] },
+    blendMode: "add", maxParticles: 500, seed: 7, prewarm: true,
+    appearance: { type: "builtin", name: "softCircle" },
+  };
+  const runEmitter = () => {
+    const emitter = new db.PixiParticleEmitter(definition);
+    emitter.x = 100; emitter.y = 50;
+    for (let i = 0; i < 60; i++) { emitter.update(1 / 60); }
+    return emitter;
+  };
+  const a = runEmitter();
+  const b = runEmitter();
+  check(label + " emitter spawns particles", a.aliveCount > 0);
+  check(label + " emitter deterministic same seed", a.hash() === b.hash());
+
+  // Same definition through the raw simulation at the same emitter
+  // transform must produce the identical particle state.
+  const simData = db.parseParticleDefinition(definition, 1);
+  const sim = new db.ParticleSimulation(simData);
+  const state = { x: 100, y: 50, rotation: 0, scale: 1, intensity: 1, emitting: true };
+  sim.prewarm(state);
+  for (let i = 0; i < 60; i++) { sim.advance(1 / 60, state); }
+  check(label + " emitter matches simulation core", a.hash() === sim.hash());
+
+  // Hot definition swap keeps live particles; restart replays by seed.
+  const aliveBefore = a.aliveCount;
+  a.setDefinition(Object.assign({}, definition, { emissionRate: 10 }));
+  check(label + " setDefinition keeps live particles", a.aliveCount === aliveBefore && a.data.emissionRate === 10);
+  a.restart();
+  check(label + " restart clears particles", a.aliveCount === 0 && a.emitting);
+  a.stop();
+  check(label + " stop halts emitting", !a.emitting);
+  a.play();
+  for (let i = 0; i < 30; i++) { a.update(1 / 60); }
+  check(label + " play resumes emitting", a.aliveCount > 0);
+
+  // Texture and shape appearances resolve from provided resources.
+  const textured = new db.PixiParticleEmitter(
+    Object.assign({}, definition, { appearance: { type: "texture", name: "fire_tex" } }),
+    { textures: { fire_tex: { width: 32, height: 32 } } }
+  );
+  textured.update(1 / 60);
+  check(label + " texture appearance spawns", textured.aliveCount > 0);
+  const shaped = new db.PixiParticleEmitter(
+    Object.assign({}, definition, { appearance: { type: "shape", shape: "star", bake: false } }),
+    { shapes: { star: {
+      name: "star",
+      vertices: [0, -20, 0, -20, 0, -20, 5, -5, 20, 0, 20, 0, 20, 0, 5, 5, 0, 20, 0, 20, 0, 20, -5, 5, -20, 0, -20, 0, -20, 0, -5, -5, 0, -20],
+      paths: [{ indexes: [0, 1, 2, 3, 4, 5], style: { fill: { color: 16755200, opacity: 1 } } }],
+    } } }
+  );
+  shaped.update(1 / 60);
+  check(label + " shape appearance spawns", shaped.aliveCount > 0);
+  a.destroy(); b.destroy(); textured.destroy(); shaped.destroy();
+  simData.returnToPool();
+}
+
+// Full builds also expose the standalone emitter class.
+for (const bundle of ["Pixi/8.x/out/dragonBones.full.js", "Pixi/7.x/out/dragonBones.full.js"]) {
+  const label = bundle.includes("8.x") ? "pixi8-full" : "pixi7-full";
+  const db = loadBundle(bundle);
+  check(label + " exposes PixiParticleEmitter", typeof db.PixiParticleEmitter === "function");
 }
 
 console.log("\n" + passed + " passed, " + failed + " failed");

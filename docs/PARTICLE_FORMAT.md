@@ -123,20 +123,61 @@ v1 不新增时间轴类型，复用现有机制：
   运行时 `slot.particleIntensity`（1 正常、0 停喷）可代码控制。
 - `slot.resetParticle()` 下一次推进时按种子重启。
 
-## 双产物打包
+## 三产物打包
 
-同一套源码，两个构建产物，API 完全一致，换文件不用改代码：
+同一套源码，三个构建产物（Pixi 7 / 8 各一份，命令把 `pixi8`
+换成 `pixi7`）：
 
-| 产物 | 构建命令 | 粒子 |
+| 产物 | 构建命令 | 内容 |
 | --- | --- | --- |
-| `dragonBones.js`（标准版） | `npm run build:pixi8` | 不带模拟/渲染；解析粒子定义与引用并跳过，不崩溃 |
-| `dragonBones.full.js`（完整版） | `npm run build:pixi8:full` | 带粒子模拟与 Pixi 8.x 渲染 |
+| `dragonBones.js`（标准版） | `npm run build:pixi8` | 骨骼 runtime，不带粒子模拟/渲染；解析粒子定义与引用并跳过，不崩溃 |
+| `dragonBones.full.js`（完整版） | `npm run build:pixi8:full` | 骨骼 runtime + 粒子模拟与渲染 |
+| `dragonBones.particle.js`（独立粒子版） | `npm run build:pixi8:particle` | 只有粒子定义解析、模拟与渲染（约 6KB gzip），不含骨骼/动画/约束 |
 
 编译期区分：粒子模拟（`DragonBones/src/dragonBones/particle/`）与
-渲染（`Pixi/8.x/src/dragonBones/pixi/PixiParticle.ts`）是独立文件，
-只出现在 `Pixi/8.x/tsconfig.full.json` 的 files 清单里；
-标准版只留极小桩（`DisplayType.Particle`、数据模型、解析容错、
-`Slot._updateParticle` 空钩子）。编辑器和用粒子的项目引完整版。
+渲染（`Pixi/8.x/src/dragonBones/pixi/PixiParticleEmitter.ts`）是
+独立文件，只出现在 `tsconfig.full.json` 与
+`tsconfig.particle.json` 的 files 清单里；标准版只留极小桩
+（`DisplayType.Particle`、数据模型、解析容错、
+`Slot._updateParticle` 空钩子）。完整版的插槽粒子与独立版的
+发射器共用同一个 `PixiParticleRenderer`，预览与播放不会分叉。
+
+npm 入口对应为 `@loongbones/pixi8`、`@loongbones/pixi8/full`、
+`@loongbones/pixi8/particle`（Pixi 7 同理）。
+
+## 独立粒子发射器（编辑器预览）
+
+编辑器只引独立粒子版，不需要整套骨骼 runtime：
+
+```js
+import { PixiParticleEmitter } from "@loongbones/pixi7/particle";
+
+const emitter = new PixiParticleEmitter(definition, {
+  textures: { fire_tex: texture },    // appearance.type = "texture" 时按名字给
+  shapes: { star: shapeDefinition },  // appearance.type = "shape" 时给顶层 shape 定义 JSON
+  emissionScale: 1, sizeScale: 1, seedOffset: 0, intensity: 1,
+});
+stage.addChild(emitter);
+emitter.position.set(x, y);   // 位置/旋转/均匀缩放即发射变换
+emitter.update(dt);           // 每帧调用，单位秒；或 autoUpdate: true 挂共享 ticker
+```
+
+- `definition` 就是导出文件顶层 `particle` 定义库里的那一份 JSON，
+  字段一字不改；编辑的就是将来导出的那份数据。
+- 参数面板拖动时 `emitter.setDefinition(def)` 热更新：活粒子继续飞
+  并套用新重力/颜色/大小曲线，新粒子用新参数；
+  `setDefinition(def, { restart: true })` 或 `emitter.restart()`
+  按种子从头播（爆发类预览）。`play()` / `stop()` 开关发射，
+  停喷后活粒子自然消亡，与时间轴切走显示一致。
+- 实例覆盖是四个属性：`emissionScale` / `sizeScale` /
+  `seedOffset`（下次重启生效）/ `intensity`，可直接绑定实例面板。
+- `localSpace: false`（默认）发射点跟随容器、喷出的粒子留在父空间，
+  与骨骼挂载效果一致；`true` 粒子整体跟随容器。
+  容器变换假设均匀缩放、无 skew/pivot，与骨骼变换同口径。
+- 纹理/Shape 资源变化时 `emitter.setResources(textures, shapes)`
+  重新解析外观；找不到资源时警告并回退内置柔边圆，不崩溃。
+- `emitter.aliveCount` 供面板显示粒子计数；`emitter.hash()`
+  是确定性指纹，可与 runtime 同定义同变换对照验收。
 
 旧引擎 runtime（Pixi 4/5、Cocos、Egret、Phaser、Hilo、ThreeJS）
 冻结不改：遇到粒子数据解析不崩溃、不显示。
@@ -146,7 +187,7 @@ v1 不新增时间轴类型，复用现有机制：
 1. 粒子是独立资产：编辑器里建定义、拖到任意插槽，参数面板改定义，
    所有引用同步；实例面板只暴露 emissionScale / sizeScale /
    seedOffset / intensity。
-2. 预览用完整版 runtime 同一份数据推进即可与导出效果一致；
+2. 预览用独立粒子版 `PixiParticleEmitter` 喂同一份定义即可与导出效果一致；
    确定性模拟保证同一时刻截图可复现（方便做验收图）。
 3. 导出时只写定义库 + 引用，不要把配置展开进每个 display。
 4. 导出带粒子的骨架时提示用户引完整版 `dragonBones.full.js`。

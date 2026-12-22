@@ -6,8 +6,10 @@
     "build": "tsc && uglifyjs ./out/dragonBones.js -o ./out/dragonBones.min.js -m",
     "build-pixi7": "npm --prefix .. run build:pixi7",
     "build-pixi7-full": "npm --prefix .. run build:pixi7:full",
+    "build-pixi7-particle": "npm --prefix .. run build:pixi7:particle",
     "build-pixi8": "npm --prefix .. run build:pixi8",
     "build-pixi8-full": "npm --prefix .. run build:pixi8:full",
+    "build-pixi8-particle": "npm --prefix .. run build:pixi8:particle",
     "build-pixi": "npm run build-pixi7-full && npm run build-pixi8-full",
     "build-all": "npm --prefix .. run build:all"
   },

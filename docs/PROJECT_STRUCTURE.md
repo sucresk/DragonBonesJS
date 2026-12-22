@@ -657,12 +657,18 @@ dragonBones.PixiFactory.fixedMaxSteps = 5; // 单帧最多跑几步
   maxParticles 硬护栏。设计参照已评估的 @particlr/runtime
   0.11.0（模拟/渲染分离、确定性、固定步长），LoongBones
   自有 JSON 为 canonical 格式。
-- 双产物打包：标准版 `dragonBones.js` 不带粒子模拟/渲染
+- 三产物打包：标准版 `dragonBones.js` 不带粒子模拟/渲染
   （只留 DisplayType.Particle、数据模型、解析容错与
   `Slot._updateParticle` 空钩子，解析粒子数据跳过不崩溃）；
-  完整版 `dragonBones.full.js` 带模拟与 Pixi 8.x 渲染
-  （`Pixi/8.x/tsconfig.full.json`，根脚本 `build:pixi8:full`）。
-  两版 API 一致。旧引擎冻结，遇到粒子数据不崩溃不显示。
+  完整版 `dragonBones.full.js` 带模拟与 Pixi 渲染
+  （`tsconfig.full.json`，根脚本 `build:pixi8:full`）；
+  独立粒子版 `dragonBones.particle.js` 只有粒子解析/模拟/渲染
+  与 `PixiParticleEmitter`（`tsconfig.particle.json`，根脚本
+  `build:pixi8:particle`，约 6KB gzip），供编辑器预览引入，
+  npm 入口 `@loongbones/pixi7/particle`、`@loongbones/pixi8/particle`。
+  完整版插槽粒子与独立发射器共用 `PixiParticleRenderer`
+  （`PixiParticleEmitter.ts`），插槽钩子在 `PixiParticle.ts`。
+  旧引擎冻结，遇到粒子数据不崩溃不显示。
 - 渲染：ParticleContainer + PIXI.Particle 对象池（纹理/内置/
   烘焙 Shape），Graphics 池逐个绘制未烘焙 Shape（上限 200）。
   注意 PIXI.Particle 数字 tint 按 BGR 存储，渲染层已交换红蓝。
@@ -688,7 +694,7 @@ ParticleContainer 与矢量 Graphics。
 `Pixi/7.x/libs/pixi.js.d.ts` 是只覆盖本 runtime 所用 API 的最小类型
 声明（约 7 KB），不 vendor 官方全量声明（约 940 KB）；应用项目需要
 完整类型时用官方 pixi.js 包类型。构建：根目录 `build:pixi7` /
-`build:pixi7:full`，已纳入 `build:all` 与 `typecheck`。
+`build:pixi7:full` / `build:pixi7:particle`，已纳入 `build:all` 与 `typecheck`。
 
 ## CI（2026-12-13 新增）
 

@@ -126,4 +126,52 @@ namespace dragonBones {
             this.paths.length = 0;
         }
     }
+
+    /**
+     * - Parse one top-level shape definition (`"shape": [{ "name": ...,
+     *   "vertices": [...], "paths": [...] }]`) into ShapeData. Shared by
+     *   the skeleton parser and the standalone particle emitter, so a
+     *   shape appearance means the same thing in the editor preview and
+     *   in the runtime.
+     * @internal
+     */
+    export function parseShapeDefinition(rawData: any, scale: number): ShapeData {
+        const shape = BaseObject.borrowObject(ShapeData);
+        shape.name = rawData && "name" in rawData ? String(rawData.name) : "";
+        shape.isShared = true;
+
+        const rawVertices = (rawData && rawData.vertices || []) as Array<number>;
+        for (let i = 0, l = rawVertices.length; i < l; ++i) {
+            shape.vertices.push(rawVertices[i] * scale);
+        }
+
+        if (rawData && rawData.paths) {
+            for (const rawPath of rawData.paths) {
+                // Deep copy: shared definitions must not be mutated
+                // through the raw data.
+                const path: ShapePath = {
+                    indexes: rawPath.indexes ? rawPath.indexes.slice() : [],
+                    style: {}
+                };
+                if (rawPath.style) {
+                    if (rawPath.style.fill) {
+                        path.style.fill = {
+                            color: rawPath.style.fill.color,
+                            opacity: rawPath.style.fill.opacity
+                        };
+                    }
+                    if (rawPath.style.stroke) {
+                        path.style.stroke = {
+                            color: rawPath.style.stroke.color,
+                            opacity: rawPath.style.stroke.opacity,
+                            width: rawPath.style.stroke.width,
+                            type: rawPath.style.stroke.type
+                        };
+                    }
+                }
+                shape.paths.push(path);
+            }
+        }
+        return shape;
+    }
 }
